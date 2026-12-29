@@ -160,6 +160,9 @@ void Ide::SetMain(const String& package)
 {
 	FlushFile();
 	SaveWorkspace();
+	if(ai_pane.GetParent())
+		IdeRemoveRight(ai_pane);
+	ai_chat_open = false;
 	transferfilecache.Clear();
 	main = package;
 	export_dir = GetHomeDirFile(main);
@@ -199,6 +202,14 @@ void Ide::SetMain(const String& package)
 	MergeWith(sp, ";", GetHomeDirFile("udc"));
 	MergeWith(sp, ";", GetHomeDirFile("upp.src/udc"));
 	SetSpellPath(sp);
+	
+	if(!LoadAIChat(ai_chat_id))
+		AINew();
+	AILoadList();
+	if(ai_chat_open) {
+		IdeSetRight(ai_pane);
+		ai_output.ScrollEnd();
+	}
 }
 
 void Ide::Exit()
@@ -820,6 +831,7 @@ void Ide::Periodic()
 		RefreshFrame(GetAssemblyInfoRect());
 		assemblyinfo_visible = b;
 	}
+	AIPeriodic();
 }
 
 struct IndexerProgress : ImageMaker {

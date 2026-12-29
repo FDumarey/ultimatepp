@@ -724,15 +724,15 @@ public:
 		true;
 #endif
 
-	int          ai_kind = CHATGPT;
-	String       ai_model;
-	String       ai_key;
-	
 	ParentCtrl   ai_pane;
 	Splitter     ai_splitter;
-	String       ai_qtf;
+	ParentCtrl   ai_output_parent;
 	RichTextCtrl ai_output;
 	DocEditEnter ai_prompt;
+	ImageCtrl    ai_animation;
+	Button       ai_cancel;
+	FrameTop<DropList>   ai_list;
+	FrameRight<Button>   ai_new;
 
 	// Formats editor's code with Ide format parameters
 	void FormatJSON_XML(bool xml);
@@ -940,7 +940,8 @@ public:
 
         void  CopyPosition();
         void  GotoPosition();
-		void  GotoPosition(const String& cs);
+		bool  GotoPosition(const String& f, int line, int line2 = -1);
+		bool  GotoPosition(const String& cs);
         
     void      ReformatMenu(Bar& menu);
 	    void  ReformatCodeDlg();
@@ -1059,7 +1060,6 @@ public:
 		void  LaunchAndroidAVDManager(const AndroidSDK& androidSDK);
 
 	void      AssistMenu(Bar& menu);
-	void      AIMenu(Bar& menu);
 	void      BrowseMenu(Bar& menu);
 		void  QueryId();
 		void  OpenTopic(const String& topic, const String& create_id, bool before);
@@ -1102,9 +1102,6 @@ public:
 		void  NavigatorDlg();
 		void  InsertParameters();
 		void  FindUnitializedMemberVariables(int scope);
-		void  AIPane();
-		void  AIReview();
-
 
 	void      HelpMenu(Bar& menu);
 	    void  ViewIdeLogFile();
@@ -1367,24 +1364,103 @@ public:
 	bool   IsVcpkgAvailable();
 
 	void   CreateSBOM();
+	
+	void   AIPeriodic();
 
 	struct AIThread {
 		String response_id;
 		String result;
 		String error;
 	};
-
-
-	AIThread AIChatGPT(const String& instructions, const String& code, const String& prev_id = Null);
-	AIThread AIGemini(const String& instructions, const String& code, const String& prev_id = Null);
-	AIThread AI(const String& instructions, const String& code, const String& prev_id = Null);
+	
 	void     AIPrompt();
-	String   AIResult(const AIThread& t);
+	String   AIResult();
 	void     AILink(const String& link);
 	void     AIPrompt2(const String& prompt);
-	void     AIAppendOutput(const String& qtf);
+	void     AIAppendOutput(const String& qtf, bool verbs = true, bool scroll_end = true);
+	void     AIPane();
+	void     AIChat();
+	String   GetAIFileMap();
+	String   GetAISummaries();
+	String   GetAIProjectInstructions() const;
+	String   GetAIPreferencesPath() const;
+	String   GetAIGlobalResourceDir() const;
+	String   GetAIInstructions() const;
+	void     AIPreferences();
+	void     AISummary();
+	void     AIResources();
+	void     AIResourceSummary(const String& directory, bool resume = false);
+	void     SerializeAIChat(Stream& s);
+	void     SerializeAI(Stream& s);
+	void     AINew();
+	void     SetAILabel();
+	void     AIList();
+	void     SaveAIChat();
+	bool     LoadAIChat(const String& id);
+	void     AILoadList();
+	bool     AI_IDExists(const String& id);
 
-	String   ai_prev;
+	bool                      ai_diagnostics = false;
+	bool                      ai_log_to_output = false;
+	bool                      ai_fix_errors_shown = false;
+	String                    chatgpt_key;
+	String                    gemini_key;
+	String                    ai_workspace_resource_dir;
+
+	struct AIState {
+		String prev_id;
+		String model = "gpt-6-luna";
+		int model_provider = CHATGPT;
+		int ai_input_tokens = 0;
+		int ai_cached_tokens = 0;
+		int ai_output_tokens = 0;
+		int ai_thought_tokens = 0;
+	} ai_state;
+
+	String                    ai_chat_id;
+	bool                      ai_chat_open = false;
+	String                    ai_label;
+	String                    ai_qtf;
+	VectorMap<String, String> ai_file; // the last version uploaded to LLM by GET
+
+	VectorMap<String, String> ai_label_cache;
+
+	// Asynchronous AI http
+
+	static Upp::String general_instructions;
+
+	bool     ai_stop;
+	bool     ai_processing_prompt;
+	int      ai_request_start_ms = 0;
+	int      ai_last_poll_ms = msecs();
+
+	HttpRequest ai_http;
+	bool        ai_working = false;
+	String      ai_responseText;
+	Value       ai_responseJson;
+	String      ai_responseId;
+	String      ai_error;
+	String      ai_result;
+
+	int64       ai_total_chatgpt_cached = 0;
+	int64       ai_total_chatgpt_input = 0;
+	int64       ai_total_chatgpt_output = 0;
+	int64       ai_total_chatgpt_reasoning = 0;
+	int64       ai_total_gemini_cached = 0;
+	int64       ai_total_gemini_input = 0;
+	int64       ai_total_gemini_output = 0;
+	int64       ai_total_gemini_reasoning = 0;
+
+	void        AI_Start(const String& instructions, const String& prompt, const String& prev_id);
+	void        AI_Start(const String& instructions, const String& prompt, const String& prev_id,
+	                    const Vector<Image>& images);
+	bool        AI_Do();
+	bool        AI_DoMore(const String& instructions);
+	bool        AI_DoMore();
+	void        AILog(const String& text);
+	void        AI(const String& instructions, const String& prompt, const String& prev_id, Progress& pi);
+	void        AI(const String& instructions, const String& prompt, const String& prev_id,
+	               const Vector<Image>& images, Progress& pi);
 
 	typedef   Ide CLASSNAME;
 
