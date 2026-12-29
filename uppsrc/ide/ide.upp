@@ -4,6 +4,7 @@ uses
 	ide\Common,
 	ide\Core,
 	ide\LayDes,
+	ide/FormsDesigner,
 	ide\Builders,
 	ide\Debuggers,
 	ide\Browser,

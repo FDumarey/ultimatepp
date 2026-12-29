@@ -396,6 +396,15 @@ void Ide::SaveFile0(bool always)
 	editfile_length = ff.GetLength();
 	editfile_isreadonly = ff.IsReadOnly();
 
+	if(ToLower(GetFileExt(editfile)) == ".forms")
+		try {
+			UpdateFormsHeader(editfile);
+		}
+		catch(CParser::Error& e) {
+			PutConsole(e); // the previous header is left as it was
+			ShowConsole();
+		}
+
 	if(!file_exists)
 		TriggerIdeBackgroundThread(2000);
 

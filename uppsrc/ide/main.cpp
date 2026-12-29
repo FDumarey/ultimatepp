@@ -385,6 +385,7 @@ void AppMain___()
 #endif
 		void RegisterLayDes(); RegisterLayDes();
 		void RegisterIconDes(); RegisterIconDes();
+		RegisterFormsDesigner();
 
 		splash_screen = true;
 		

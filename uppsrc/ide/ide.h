@@ -15,6 +15,7 @@
 #include <ide/IconDes/IconDes.h>
 #include <ide/Java/Java.h>
 #include <ide/LayDes/LayDes.h>
+#include <ide/FormsDesigner/FormsDesigner.h>
 #include <ide/Debuggers/Debuggers.h>
 #include <TextDiffCtrl/TextDiffCtrl.h>
 #include <ide/Designers/Designers.h>

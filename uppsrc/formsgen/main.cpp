@@ -16,25 +16,11 @@ CONSOLE_APP_MAIN
 		return;
 	}
 	String path = NormalizePath(arg[0]);
-	String target = path + ".h";
 	try {
 		if(!FileExists(path))
 			throw CParser::Error(path + ": file not found");
-		FormFile f;
-		ParseForms(f, LoadFile(path), path);
-		CheckLayouts(f, path);
-		String h = GenerateFormsHeader(f, GetFileName(path));
-		String old = LoadFile(target);
-		old.Replace("\r\n", "\n");
-		if(old == h)
-			return;
-		if(check) {
-			Cerr() << target << " is out of date\n";
-			SetExitCode(1);
-		}
-		else
-		if(!SaveFile(target, h)) {
-			Cerr() << "cannot write " << target << '\n';
+		if(UpdateFormsHeader(path, check) && check) {
+			Cerr() << path << ".h is out of date\n";
 			SetExitCode(1);
 		}
 	}

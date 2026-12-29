@@ -74,6 +74,10 @@ String SaveForms(const FormFile& f);
 void   CheckLayouts(const FormFile& f, const String& filename);
 String GenerateFormsHeader(const FormFile& f, const String& source_name);
 
+// Rewrites "path".h if it differs from what the .forms file describes.
+// Returns true if it differed. With check_only nothing is written.
+bool   UpdateFormsHeader(const String& path, bool check_only = false);
+
 }
 
 #endif
