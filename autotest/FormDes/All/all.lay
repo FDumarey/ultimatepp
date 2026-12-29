@@ -1,0 +1,3 @@
+LAYOUT(PaneLayout, 200, 100)
+	ITEM(Upp::Button, go, SetLabel(t_("Go")).LeftPosZ(4, 60).TopPosZ(4, 19))
+END_LAYOUT

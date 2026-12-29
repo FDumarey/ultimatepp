@@ -1,0 +1,44 @@
+forms 1;
+layouts "app.lay";
+
+form MainForm : TopWindow {
+	title "Forms demo";
+	size 800, 500;
+	sizeable;
+	zoomable;
+
+	action OnFileOpen { text "&Open..."; image CtrlImg::open; key K_CTRL_O; help "Open a file"; }
+	action OnFileSave { text "&Save"; image CtrlImg::save; key K_CTRL_S; }
+	action OnExit { text "E&xit"; }
+	action OnClearLog { text "Clear log"; }
+
+	menubar menu {
+		sub "&File" {
+			item OnFileOpen;
+			item OnFileSave;
+			separator;
+			item OnExit;
+		}
+		sub "&View" {
+			sub "&Log" { item OnClearLog; }
+		}
+	}
+	toolbar tool { item OnFileOpen; item OnFileSave; }
+	statusbar status;
+	splitframe right props : LineEdit { size 140; }
+	popup logpopup { item OnClearLog; }
+
+	content splitter mainsplit horz {
+		pos 2500;
+		layout left : TreePaneLayout;
+		splitter rightsplit vert {
+			pos 4000, 7000;
+			layout detail : DetailLayout;
+			tabs pages {
+				tab "Log" ctrl log : LineEdit;
+				tab "Notes" ctrl notes : DocEdit;
+			}
+			ctrl output : LineEdit;
+		}
+	}
+}

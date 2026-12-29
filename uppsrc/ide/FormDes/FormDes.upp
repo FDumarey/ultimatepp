@@ -1,0 +1,10 @@
+description "Forms designer: .forms model and code generator\377B";
+
+uses
+	Core;
+
+file
+	FormDes.h,
+	Model.cpp,
+	Write.cpp,
+	Generate.cpp;

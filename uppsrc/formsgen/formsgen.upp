@@ -1,0 +1,11 @@
+description "Command line generator for .forms files\377";
+
+uses
+	Core,
+	ide/FormDes;
+
+file
+	main.cpp;
+
+mainconfig
+	"" = "";

@@ -1,0 +1,15 @@
+# formsgen (forms designer, phase 1)
+
+`formsgen app.forms` writes `app.forms.h` next to the source.
+`formsgen --check app.forms` exits 1 when that header is out of date.
+
+Build: `./umk ./uppsrc formsgen CLANG -br ./formsgen`
+
+In your program, include the layouts first, then the generated header:
+
+    #define LAYOUTFILE <MyApp/app.lay>
+    #include <CtrlCore/lay.h>
+    #include "app.forms.h"
+
+Derive from `With<FormName><TopWindow>` and override the action methods.
+See `examples/FormsDemo`; tests are in `autotest/FormDes`.

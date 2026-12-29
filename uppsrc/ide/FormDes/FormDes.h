@@ -1,0 +1,79 @@
+#ifndef _ide_FormDes_FormDes_h_
+#define _ide_FormDes_FormDes_h_
+
+#include <Core/Core.h>
+
+namespace Upp {
+
+// Model of a .forms file. Depends on Core only, so it can be tested
+// without a GUI and used from a command line tool.
+
+struct FormAction {
+	String name, text, image, key, help;
+	int    line = 0;
+};
+
+struct FormItem {
+	enum { ITEM, SEPARATOR, SUB };
+
+	int             kind = ITEM;
+	String          action;     // ITEM
+	String          text;       // SUB
+	Array<FormItem> sub;        // SUB
+	int             line = 0;
+};
+
+struct FormNode {
+	enum { SPLITTER, TABS, LAYOUT, CTRL };
+
+	int             kind = CTRL;
+	String          name;
+	String          type;       // control class or layout name
+	bool            vert = false;
+	Vector<int>     pos;        // splitter positions, 0..10000
+	String          tab;        // tab title, if the parent is TABS
+	Array<FormNode> child;
+	int             line = 0;
+};
+
+struct FormDecor {
+	enum { MENUBAR, TOOLBAR, STATUSBAR, FRAME, SPLITFRAME, POPUP };
+
+	int             kind = MENUBAR;
+	String          name;
+	String          side;       // left, top, right, bottom
+	String          type;       // control class of FRAME and SPLITFRAME
+	int             size = 0;
+	Array<FormItem> item;
+	int             line = 0;
+};
+
+struct Form {
+	String            name;
+	String            base = "TopWindow";
+	String            title;
+	Size              size = Size(0, 0);
+	bool              sizeable = false;
+	bool              zoomable = false;
+	Array<FormAction> action;
+	Array<FormDecor>  decor;    // order is significant: first is outermost
+	One<FormNode>     content;
+	int               line = 0;
+
+	const FormAction *FindAction(const String& name) const;
+};
+
+struct FormFile {
+	Vector<String> layouts;     // .lay files, relative to the .forms file
+	Array<Form>    form;
+};
+
+// All functions that can fail throw CParser::Error with "file(line): message"
+void   ParseForms(FormFile& f, const String& text, const String& filename);
+String SaveForms(const FormFile& f);
+void   CheckLayouts(const FormFile& f, const String& filename);
+String GenerateFormsHeader(const FormFile& f, const String& source_name);
+
+}
+
+#endif

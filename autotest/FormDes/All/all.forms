@@ -1,0 +1,28 @@
+forms 1;
+layouts "all.lay";
+
+// every element of the format, so that the generated code gets compiled
+form AllForm : TopWindow {
+	title "Alles één venster \"test\"";
+	size 640, 480;
+	action DoIt { text "Do é"; image CtrlImg::open; key K_CTRL | K_F5; help "Help \\ text"; }
+	menubar menu { sub "&A" { item DoIt; separator; sub "B" { item DoIt; } } }
+	toolbar tool { item DoIt; separator; }
+	statusbar status;
+	frame left lf : TreeCtrl { size 100; }
+	frame top tf : EditString { size 20; }
+	frame right rf : ArrayCtrl { size 80; }
+	frame bottom bf : WithDropChoice<EditString> { size 20; }
+	splitframe left ls : LineEdit { size 50; }
+	splitframe top ts : LineEdit { size 50; }
+	splitframe bottom bs : Upp::LineEdit { size 50; }
+	popup pop { item DoIt; }
+	content tabs main {
+		tab "Eén" layout one : PaneLayout;
+		tab "Two" splitter sp vert { pos 2000, 5000, 8000; ctrl a : LineEdit; ctrl b : LineEdit; ctrl c : LineEdit; ctrl d : LineEdit; }
+	}
+}
+
+form PanelForm : ParentCtrl {
+	content splitter inner horz { layout l : PaneLayout; ctrl r : LineEdit; }
+}

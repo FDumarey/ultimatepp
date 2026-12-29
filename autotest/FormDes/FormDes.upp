@@ -1,0 +1,10 @@
+uses
+	Core,
+	ide/FormDes;
+
+file
+	main.cpp,
+	All/all.forms;
+
+mainconfig
+	"" = "";

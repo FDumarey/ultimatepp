@@ -1,0 +1,8 @@
+LAYOUT(TreePaneLayout, 200, 400)
+	ITEM(Upp::TreeCtrl, tree, HSizePosZ(4, 4).VSizePosZ(4, 4))
+END_LAYOUT
+
+LAYOUT(DetailLayout, 400, 300)
+	ITEM(Upp::Label, label1, SetLabel(t_("Name:")).LeftPosZ(8, 64).TopPosZ(8, 19))
+	ITEM(Upp::EditString, name, HSizePosZ(80, 8).TopPosZ(8, 19))
+END_LAYOUT

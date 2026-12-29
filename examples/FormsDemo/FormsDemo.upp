@@ -1,0 +1,13 @@
+description "Window described by a .forms file\377";
+
+uses
+	CtrlLib;
+
+file
+	app.lay,
+	app.forms,
+	app.forms.h,
+	main.cpp;
+
+mainconfig
+	"" = "GUI";
