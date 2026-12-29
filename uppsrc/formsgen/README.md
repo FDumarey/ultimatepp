@@ -3,7 +3,7 @@
 `formsgen app.forms` writes `app.forms.h` next to the source.
 `formsgen --check app.forms` exits 1 when that header is out of date.
 
-Build: `./umk ./uppsrc formsgen CLANG -br ./formsgen`
+Build: `./umk ./uppsrc formsgen CLANG -brs ./formsgen`
 
 In your program, include the layouts first, then the generated header:
 
