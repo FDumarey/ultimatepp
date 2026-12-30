@@ -78,6 +78,18 @@ String GenerateFormsHeader(const FormFile& f, const String& source_name);
 // Returns true if it differed. With check_only nothing is written.
 bool   UpdateFormsHeader(const String& path, bool check_only = false);
 
+// Editing, used by the designer
+enum { AT_CENTER, AT_LEFT, AT_RIGHT, AT_TOP, AT_BOTTOM };
+
+FormNode  *FindNode(Form& f, const String& name);
+FormNode  *FindParent(Form& f, const String& name);
+FormDecor *FindDecor(Form& f, const String& name);
+String     UniqueName(const Form& f, const String& prefix, const FormNode *also = NULL);
+void       InsertNode(Form& f, const String& target, int where, FormNode *n);
+bool       MoveNode(Form& f, const String& name, const String& target, int where);
+bool       RemoveElement(Form& f, const String& name);
+void       Rename(Form& f, const String& from, const String& to);
+
 }
 
 #endif

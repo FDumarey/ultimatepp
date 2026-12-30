@@ -9,4 +9,6 @@ uses
 file
 	FormsDesigner.h,
 	View.cpp,
-	Designer.cpp;
+	Designer.cpp,
+	Props.cpp,
+	Dialogs.cpp;

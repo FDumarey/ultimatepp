@@ -8,4 +8,5 @@ file
 	Model.cpp,
 	Write.cpp,
 	Generate.cpp,
-	Files.cpp;
+	Files.cpp,
+	Edit.cpp;

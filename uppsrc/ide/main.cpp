@@ -386,6 +386,13 @@ void AppMain___()
 		void RegisterLayDes(); RegisterLayDes();
 		void RegisterIconDes(); RegisterIconDes();
 		RegisterFormsDesigner();
+		FormsEditLayout = [](const String& file, const String& layout) {
+			if(Ide *ide = TheIde()) {
+				ide->EditFile(file);
+				if(auto *l = dynamic_cast<LayDesigner *>(~ide->designer))
+					l->FindLayout(layout, Null);
+			}
+		};
 
 		splash_screen = true;
 		

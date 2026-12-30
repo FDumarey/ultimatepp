@@ -158,7 +158,7 @@ Ctrl& FormView::MakeCtrl(const String& type, const String& name)
 		return o;
 	}
 	Placeholder& p = Make<Placeholder>();
-	p.text = name + " : " + type;
+	p.text = t == "ParentCtrl" ? name : name + " : " + type;
 	return p;
 }
 

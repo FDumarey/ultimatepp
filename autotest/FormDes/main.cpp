@@ -21,6 +21,90 @@ static void Expect(const String& body, const char *part)
 	ASSERT(e.Find(part) >= 0);
 }
 
+// every edit must leave a form that can be written and read back
+static void Valid(FormFile& f)
+{
+	FormFile g;
+	try {
+		ParseForms(g, SaveForms(f), "edit.forms");
+	}
+	catch(CParser::Error& e) {
+		Cout() << e << '\n' << SaveForms(f);
+		Cout().Flush();
+		NEVER();
+	}
+}
+
+static FormNode *Ctl(const String& name)
+{
+	FormNode *n = new FormNode;
+	n->name = name;
+	n->type = "LineEdit";
+	return n;
+}
+
+static void TestEdit()
+{
+	FormFile f;
+	ParseForms(f, "forms 1; form F {}", "e.forms");
+	Form& q = f.form[0];
+	InsertNode(q, "", AT_CENTER, Ctl("a"));
+	InsertNode(q, "a", AT_RIGHT, Ctl("b"));
+	ASSERT(q.content->kind == FormNode::SPLITTER && !q.content->vert);
+	InsertNode(q, "a", AT_LEFT, Ctl("c"));
+	ASSERT(q.content->child.GetCount() == 3 && q.content->pos.GetCount() == 2);
+	ASSERT(q.content->child[0].name == "c");
+	InsertNode(q, "b", AT_BOTTOM, Ctl("d"));
+	InsertNode(q, "d", AT_CENTER, Ctl("e"));
+	ASSERT(FindParent(q, "e")->kind == FormNode::TABS);
+	Valid(f);
+	ASSERT(!MoveNode(q, q.content->name, "a", AT_LEFT));
+	ASSERT(!MoveNode(q, FindParent(q, "e")->name, "e", AT_LEFT));
+	ASSERT(MoveNode(q, "a", "e", AT_TOP));
+	Valid(f);
+	ASSERT(MoveNode(q, "c", q.content->name, AT_BOTTOM));
+	Valid(f);
+	// moving next to the container that disappears by the move
+	ParseForms(f, "forms 1; form F { content splitter s horz { ctrl a : LineEdit; ctrl b : LineEdit; } }", "e.forms");
+	ASSERT(MoveNode(f.form[0], "a", "s", AT_TOP));
+	Valid(f);
+	ASSERT(f.form[0].content->vert && f.form[0].content->child[0].name == "a");
+	Rename(f.form[0], "a", "z");
+	ASSERT(FindNode(f.form[0], "z"));
+
+	// random operations never leave the form invalid
+	SeedRandom(1);
+	ParseForms(f, "forms 1; form F {}", "e.forms");
+	Form& r = f.form[0];
+	Vector<String> names;
+	for(int i = 0; i < 3000; i++) {
+		int op = Random(10);
+		String x = names.GetCount() ? names[Random(names.GetCount())] : String();
+		String y = names.GetCount() ? names[Random(names.GetCount())] : String();
+		if(op < 4) {
+			String id = "n" + AsString(i);
+			InsertNode(r, x, Random(5), Ctl(id));
+			names.Add(id);
+		}
+		else
+		if(op < 7)
+			MoveNode(r, x, y, Random(5));
+		else
+			RemoveElement(r, x);
+		names.Clear();
+		Vector<const FormNode *> todo;
+		if(r.content)
+			todo.Add(~r.content);
+		while(todo.GetCount()) {
+			const FormNode *n = todo.Pop();
+			names.Add(n->name);
+			for(const FormNode& c : n->child)
+				todo.Add(&c);
+		}
+		Valid(f);
+	}
+}
+
 CONSOLE_APP_MAIN
 {
 	StdLogSetup(LOG_COUT | LOG_FILE);
@@ -50,6 +134,8 @@ CONSOLE_APP_MAIN
 	Expect("form F {} form F {}", "used twice");
 	Expect("form F { title \"x\" }", "t.forms(2,");
 	Expect("form F { bogus; }", "unknown keyword");
+
+	TestEdit();
 
 	LOG("============ OK");
 }
