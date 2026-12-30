@@ -9,4 +9,5 @@ file
 	Write.cpp,
 	Generate.cpp,
 	Files.cpp,
-	Edit.cpp;
+	Edit.cpp,
+	Handlers.cpp;

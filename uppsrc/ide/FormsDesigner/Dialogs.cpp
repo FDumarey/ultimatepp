@@ -11,6 +11,8 @@ struct ItemsDialog : TopWindow {
 	bool        menu;
 	TreeCtrl    tree;
 	DropList    action;
+	String      jump;
+	Button      go;
 	EditString  title;
 	Label       lt;
 	Button      add, addsub, addsep, remove, up, down, ok, cancel;
@@ -110,10 +112,24 @@ struct ItemsDialog : TopWindow {
 		Put(up.SetLabel("Up"));
 		Put(down.SetLabel("Down"));
 		Put(remove.SetLabel("Remove"));
+		Put(go.SetLabel("Go to handler"));
 		Add(ok.SetLabel("OK").RightPos(Zx(84), Zx(72)).BottomPos(Zy(6), cy));
 		Add(cancel.SetLabel("Cancel").RightPos(Zx(6), Zx(72)).BottomPos(Zy(6), cy));
 		Acceptor(ok, IDOK);
 		Rejector(cancel, IDCANCEL);
+
+		// closes the dialog and shows the handler of the selected item
+		auto Jump = [this] {
+			if(!tree.IsCursor() || !tree.GetCursor())
+				return;
+			String key = (String)tree.Get(tree.GetCursor());
+			if(key != "+" && key != "-") {
+				jump = key;
+				Break(IDOK);
+			}
+		};
+		go << Jump;
+		tree.WhenLeftDouble = Jump;
 
 		tree.SetRoot(Image(), String("+"), bar.name);
 		Fill(0, bar.item);
@@ -152,7 +168,8 @@ struct ActionsDialog : TopWindow {
 	ArrayCtrl  list;
 	EditString name, text, image, key, help;
 	Label      l[5];
-	Button     add, remove, ok, cancel;
+	Button     add, remove, go, ok, cancel;
+	String     jump;
 	bool       loading = false;
 
 	enum { NAME, TEXT, IMAGE, KEY, HELP, ORIGINAL };
@@ -204,6 +221,13 @@ struct ActionsDialog : TopWindow {
 		Add(cancel.SetLabel("Cancel").RightPos(Zx(6), Zx(72)).BottomPos(Zy(6), cy));
 		Acceptor(ok, IDOK);
 		Rejector(cancel, IDCANCEL);
+		Add(go.SetLabel("Go to handler").LeftPos(Zx(162), Zx(100)).BottomPos(Zy(6), cy));
+		go << [this] {
+			if(list.IsCursor()) {
+				jump = (String)list.Get(NAME);
+				Break(IDOK);
+			}
+		};
 		list.WhenCursor = [this] { Load(); };
 		add << [this, &form] {
 			int n = list.GetCount() + 1;
@@ -249,17 +273,18 @@ void UpdateItems(Array<FormItem>& items, const VectorMap<String, String>& rename
 
 }
 
-bool EditItems(const Form& form, FormDecor& bar)
+bool EditItems(const Form& form, FormDecor& bar, String& jump)
 {
 	ItemsDialog dlg(form, bar);
 	if(dlg.Execute() != IDOK)
 		return false;
 	bar.item.Clear();
 	dlg.Read(0, bar.item);
+	jump = dlg.jump;
 	return true;
 }
 
-bool EditActions(Form& form)
+bool EditActions(Form& form, String& jump)
 {
 	ActionsDialog dlg(form);
 	if(dlg.Execute() != IDOK)
@@ -284,6 +309,7 @@ bool EditActions(Form& form)
 		}
 	}
 	form.action = pick(result);
+	jump = dlg.jump;
 	for(FormDecor& d : form.decor)
 		UpdateItems(d.item, renamed, removed);
 	return true;

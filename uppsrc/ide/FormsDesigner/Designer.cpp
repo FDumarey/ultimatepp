@@ -6,6 +6,8 @@
 #include <Draw/iml_header.h>
 
 Upp::Event<const Upp::String&, const Upp::String&> FormsEditLayout;
+Upp::Event<const Upp::String&, const Upp::String&, const Upp::String&> FormsGotoHandler;
+Upp::Event<Upp::Vector<Upp::String>&> FormsCustomCtrls;
 
 namespace Upp {
 
@@ -32,6 +34,7 @@ struct CanvasOwner {
 	virtual Rect   Drop(Point p, bool paste) = 0;
 	virtual Form  *CurrentForm() = 0;
 	virtual void   DesignKey(dword key) = 0;
+	virtual void   Context(const String& name) = 0;          // right click
 };
 
 // Transparent layer over the form: the widgets below are only shown, all mouse
@@ -166,6 +169,8 @@ struct Glass : Ctrl {
 
 	void CancelMode() override                  { splitter = NULL; }
 
+	void RightDown(Point p, dword) override     { owner->Context(Hit(p)); }
+
 	void LeftDrag(Point p, dword) override
 	{
 		if(!splitter)
@@ -258,11 +263,33 @@ struct ToolList : ArrayCtrl {
 		AddColumn("Toolbox");
 		NoHeader();
 		Tip("Drag onto the form, or double-click to add at the selection");
-		for(const char *s : sTools)
-			Add(s);
 		NoVertGrid();
 	}
+
+	// the built in tools and the controls of the project, alphabetically
+	void Fill(const Vector<String>& custom)
+	{
+		Index<String> all;
+		for(const char *s : sTools)
+			all.Add(s);
+		for(const String& s : custom)
+			all.FindAdd(s);
+		Vector<String> sorted = all.PickKeys();
+		Upp::Sort(sorted);
+		Clear();
+		for(const String& s : sorted)
+			Add(s);
+	}
 };
+
+void SetupTitle(Label& title, const char *text)
+{
+	title.SetLabel(text);
+	title.SetFont(StdFont().Bold());
+	title.SetInk(IsDarkTheme() ? LtBlue() : Blue());
+}
+
+int TitleCy() { return StdFont().GetCy() + Zy(8); }
 
 // The list of tools below its title
 struct Toolbox : ParentCtrl {
@@ -271,10 +298,8 @@ struct Toolbox : ParentCtrl {
 
 	Toolbox()
 	{
-		int cy = StdFont().GetCy() + Zy(8);
-		title.SetLabel("Toolbox");
-		title.SetFont(StdFont().Bold());
-		title.SetInk(IsDarkTheme() ? LtBlue() : Blue());
+		int cy = TitleCy();
+		SetupTitle(title, "Toolbox");
 		Add(title.HSizePos(Zx(4), 0).TopPos(0, cy));
 		Add(list.HSizePos().VSizePos(cy, 0));
 	}
@@ -289,7 +314,10 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 	Toolbox        toolbox;
 	TreeCtrl       tree;
 	FormCanvas     canvas;
+	ParentCtrl     propbox;         // title and properties
+	Label          proptitle;
 	PropertyPanel  props;
+	Vector<String> custom;          // control classes of the project
 
 	int            current = 0;     // form
 	String         selected;        // element of that form, empty for the form itself
@@ -580,18 +608,19 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 		if(!f)
 			return;
 		String id = selected;
-		auto Items = [this, id] {
-			Apply([&](Form& f) {
-				if(FormDecor *d = FindDecor(f, id))
-					EditItems(f, *d);
-			}, id);
-		};
 		auto TypeName = [this](const String& s, Event<> change) {
 			if(!IsType(s))
 				return Refuse("That is not a class name.");
 			change();
 		};
 		Vector<String> ctrls = Split("ParentCtrl;ArrayCtrl;Button;DocEdit;DropList;EditString;LineEdit;Option;TreeCtrl", ';');
+		for(const String& s : custom)
+			if(FindIndex(ctrls, s) < 0)
+				ctrls.Add(s);
+		auto Handlers = [this](const Vector<String>& actions) {
+			for(const String& a : actions)
+				props.Command("Go to " + a, [this, a] { GotoHandler(a); });
+		};
 		if(FormDecor *d = FindDecor(*f, id)) {
 			props.Name(id, [this, id](const String& s) { SetName(id, s); });
 			auto Set = [this, id](Event<FormDecor&> change) {
@@ -614,8 +643,23 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 				props.Type(d->kind == FormDecor::MENUBAR ? "MenuBar"
 				           : d->kind == FormDecor::TOOLBAR ? "ToolBar"
 				           : d->kind == FormDecor::STATUSBAR ? "StatusBar" : "Popup menu");
-			if(d->kind == FormDecor::MENUBAR || d->kind == FormDecor::TOOLBAR || d->kind == FormDecor::POPUP)
-				props.Command("Edit items...", Items);
+			if(d->kind == FormDecor::FRAME || d->kind == FormDecor::SPLITFRAME)
+				props.Check("Resizable", d->kind == FormDecor::SPLITFRAME, [Set](bool b) {
+					Set([&](FormDecor& d) { d.kind = b ? FormDecor::SPLITFRAME : FormDecor::FRAME; });
+				});
+			bool items = d->kind == FormDecor::MENUBAR || d->kind == FormDecor::TOOLBAR
+			             || d->kind == FormDecor::POPUP;
+			if(items)
+				props.Command("Edit items...", [this, id] { Items(id); });
+			if(d->kind == FormDecor::POPUP)
+				props.Command("Show popup", [this, id] { ShowPopup(id); });
+			// the order of bars and frames is the order in which they take their space
+			if(f->decor.GetCount() > 1) {
+				props.Command("Move earlier", [this, id] { Move(id, -1); });
+				props.Command("Move later", [this, id] { Move(id, 1); });
+			}
+			if(items)
+				Handlers(UsedActions(d->item));
 		}
 		else
 		if(FormNode *n = FindNode(*f, id)) {
@@ -654,9 +698,16 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 				});
 			}
 			FormNode *up = FindParent(*f, id);
-			if(up && up->kind == FormNode::TABS)
+			bool page = up && up->kind == FormNode::TABS;
+			if(page)
 				props.Text("Tab title", n->tab, String(),
 				           [Set](const String& s) { Set([&](FormNode& n) { n.tab = s; }); });
+			if(page || n->kind == FormNode::TABS)
+				props.Command("Add page", [this, id] { AddPage(id); });
+			if(page) {
+				props.Command("Move page left", [this, id] { Move(id, -1); });
+				props.Command("Move page right", [this, id] { Move(id, 1); });
+			}
 		}
 		else {
 			auto Set = [this](Event<Form&> change) { Apply(change, String()); };
@@ -697,7 +748,162 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 				props.Check("Sizeable", f->sizeable, [Set](bool b) { Set([&](Form& f) { f.sizeable = b; }); });
 				props.Check("Zoomable", f->zoomable, [Set](bool b) { Set([&](Form& f) { f.zoomable = b; }); });
 			}
+			Vector<String> all;
+			for(const FormAction& a : f->action)
+				all.Add(a.name);
+			Handlers(all);
 		}
+	}
+
+	// ---- bars, popups, tabs and handlers
+
+	static void Collect(const Array<FormItem>& items, Index<String>& used)
+	{
+		for(const FormItem& m : items) {
+			if(m.kind == FormItem::ITEM)
+				used.FindAdd(m.action);
+			Collect(m.sub, used);
+		}
+	}
+
+	static Vector<String> UsedActions(const Array<FormItem>& items)
+	{
+		Index<String> used;
+		Collect(items, used);
+		return used.PickKeys();
+	}
+
+	void Items(const String& id)
+	{
+		String jump;
+		Apply([&](Form& f) {
+			if(FormDecor *d = FindDecor(f, id))
+				EditItems(f, *d, jump);
+		}, id);
+		if(!jump.IsEmpty())
+			GotoHandler(jump);
+	}
+
+	void Move(const String& id, int delta)
+	{
+		Apply([&](Form& f) {
+			if(!MoveDecor(f, id, delta))
+				MovePage(f, id, delta);
+		}, id);
+	}
+
+	// adds a tab page to the tabs that are, or contain, the element
+	void AddPage(const String& id)
+	{
+		Form *form = CurrentForm();
+		if(!form)
+			return;
+		String name = UniqueName(*form, "panel");
+		Apply([&](Form& f) {
+			FormNode *n = new FormNode;
+			n->name = name;
+			n->type = "ParentCtrl";
+			InsertNode(f, id, AT_CENTER, n);
+		}, name);
+	}
+
+	void PopupItems(Bar& menu, const Array<FormItem>& items)
+	{
+		Form *f = CurrentForm();
+		for(const FormItem& m : items)
+			if(m.kind == FormItem::SEPARATOR)
+				menu.Separator();
+			else
+			if(m.kind == FormItem::SUB)
+				menu.Sub(m.text, [this, &m](Bar& menu) { PopupItems(menu, m.sub); });
+			else
+			if(const FormAction *a = f->FindAction(m.action)) {
+				String action = a->name;
+				menu.Add(a->text, [this, action] { GotoHandler(action); });
+			}
+	}
+
+	// shows the popup menu as the application will; choosing opens the handler
+	void ShowPopup(const String& id)
+	{
+		Form *f = CurrentForm();
+		if(FormDecor *d = f ? FindDecor(*f, id) : NULL) {
+			if(d->item.IsEmpty())
+				Exclamation("This popup menu has no items yet.");
+			else
+				MenuBar::Execute([&](Bar& menu) { PopupItems(menu, d->item); });
+		}
+	}
+
+	void GotoHandler(const String& action)
+	{
+		props.Flush();
+		Form *f = CurrentForm();
+		if(!f || !FormsGotoHandler)
+			return;
+		String form = f->name;
+		Save(); // the handler needs the virtual method in the generated header
+		if(SaveForms(file) != saved)
+			return;
+		Event<const String&, const String&, const String&> open = FormsGotoHandler;
+		String path = filename;
+		// opening another file destroys this designer, so do it from the top window
+		GetTopCtrl()->PostCallback([open, path, form, action] { open(path, form, action); });
+	}
+
+	void Context(const String& name) override
+	{
+		Select(name);
+		Form *f = CurrentForm();
+		if(!f)
+			return;
+		FormDecor *d = FindDecor(*f, name);
+		FormNode *n = FindNode(*f, name);
+		FormNode *up = n ? FindParent(*f, name) : NULL;
+		bool page = up && up->kind == FormNode::TABS;
+		// the menu only picks a command; it runs when the menu is gone
+		Event<> command;
+		MenuBar::Execute([&](Bar& menu) {
+			auto Add = [&](Bar& bar, const String& text, Event<> e) {
+				bar.Add(text, [&command, e] { command = e; });
+			};
+			auto Handlers = [&](Bar& bar, const Vector<String>& actions) {
+				for(const String& a : actions)
+					Add(bar, "Go to " + a, [this, a] { GotoHandler(a); });
+			};
+			if(d && (d->kind == FormDecor::MENUBAR || d->kind == FormDecor::TOOLBAR
+			         || d->kind == FormDecor::POPUP)) {
+				Add(menu, "Edit items...", [this, name] { Items(name); });
+				Handlers(menu, UsedActions(d->item));
+				menu.Separator();
+			}
+			if(page || n && n->kind == FormNode::TABS)
+				Add(menu, "Add page", [this, name] { AddPage(name); });
+			if(page) {
+				Add(menu, "Move page left", [this, name] { Move(name, -1); });
+				Add(menu, "Move page right", [this, name] { Move(name, 1); });
+			}
+			if(n && n->kind == FormNode::LAYOUT) {
+				String type = n->type;
+				Add(menu, "Edit layout...", [this, type] { EditLayout(type); });
+			}
+			for(const FormDecor& q : f->decor)
+				if(q.kind == FormDecor::POPUP) {
+					String id = q.name;
+					Add(menu, "Show popup " + id, [this, id] { ShowPopup(id); });
+				}
+			if(!d && !n && f->action.GetCount())
+				menu.Sub("Go to handler", [&](Bar& bar) {
+					for(const FormAction& a : f->action) {
+						String id = a.name;
+						Add(bar, id, [this, id] { GotoHandler(id); });
+					}
+				});
+			if(d || n)
+				Add(menu, "Delete", [this] { Delete(); });
+		});
+		if(command)
+			command();
 	}
 
 	// ---- adding and moving
@@ -931,10 +1137,7 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 			return;
 		if(FormDecor *d = FindDecor(*f, name)) {
 			if(d->kind == FormDecor::MENUBAR || d->kind == FormDecor::TOOLBAR)
-				Apply([&](Form& f) {
-					if(FormDecor *d = FindDecor(f, name))
-						EditItems(f, *d);
-				}, name);
+				Items(name);
 		}
 		else
 		if(FormNode *n = FindNode(*f, name))
@@ -965,7 +1168,10 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 
 	void Actions()
 	{
-		Apply([](Form& f) { EditActions(f); }, selected);
+		String jump;
+		Apply([&](Form& f) { EditActions(f, jump); }, selected);
+		if(!jump.IsEmpty())
+			GotoHandler(jump);
 	}
 
 	void AddForm()
@@ -1058,6 +1264,10 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 	{
 		canvas.view.Clear();
 		canvas.error.Clear();
+		custom.Clear();
+		if(FormsCustomCtrls)
+			FormsCustomCtrls(custom);
+		toolbox.list.Fill(custom);
 		undo.Clear();
 		redo.Clear();
 		current = 0;
@@ -1092,7 +1302,11 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 		leftsplit.Vert(toolbox, tree);
 		leftsplit.SetPos(4500);
 		split.Horz();
-		split << leftsplit << canvas << props;
+		SetupTitle(proptitle, "Properties");
+		propbox.Add(proptitle.HSizePos(Zx(4), 0).TopPos(0, TitleCy()));
+		propbox.Add(props.HSizePos().VSizePos(TitleCy(), 0));
+		propbox.AddFrame(LeftSeparatorFrame()); // divides the properties from the form
+		split << leftsplit << canvas << propbox;
 		// SetPos is limited by the neighbouring bar, hence twice
 		split.SetPos(2000, 0);
 		split.SetPos(7600, 1);

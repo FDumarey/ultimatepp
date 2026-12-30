@@ -105,6 +105,46 @@ static void TestEdit()
 	}
 }
 
+// applies the insertion of a target to the source
+String Inserted(const String& src, const HandlerTarget& t)
+{
+	Vector<String> line = Split(src, '\n', false);
+	String s = line[t.line];
+	line[t.line] = s.Left(t.column) + t.insert + s.Mid(t.column);
+	return Join(line, "\n");
+}
+
+HandlerTarget Locate(const String& src)
+{
+	VectorMap<String, String> source;
+	source.Add("main.cpp", src);
+	HandlerTarget t;
+	ASSERT(LocateHandler(source, "Main", "OnOpen", t));
+	return t;
+}
+
+void TestHandlers()
+{
+	String head = "#include \"a.forms.h\"\nWithMain<TopWindow> *global;\n// struct X : WithMain<TopWindow> {\n";
+	String src = head + "struct App : WithMain<TopWindow> {\n\tvoid Other() { OnOpen(); \"}\"; }\n};\n";
+	HandlerTarget t = Locate(src);
+	ASSERT(t.classname == "App" && t.insert == "\tvoid OnOpen() override {}\n" && t.line == 5 && t.column == 0);
+	HandlerTarget u = Locate(Inserted(src, t));
+	ASSERT(u.insert.IsEmpty() && u.line == 5 && u.column == 6);
+
+	String one = "class App : public WithMain<TopWindow> {};\n";
+	t = Locate(one);
+	ASSERT(t.line == 0 && Locate(Inserted(one, t)).insert.IsEmpty());
+
+	t = Locate("struct App : WithMain<TopWindow> {\n\tvoid OnOpen() override;\n};\nvoid App::OnOpen()\n{\n}\n");
+	ASSERT(t.insert.IsEmpty() && t.line == 3);
+
+	VectorMap<String, String> source;
+	source.Add("x.cpp", "WithMain<TopWindow> w;\n");
+	HandlerTarget n;
+	ASSERT(!LocateHandler(source, "Main", "OnOpen", n));
+}
+
 CONSOLE_APP_MAIN
 {
 	StdLogSetup(LOG_COUT | LOG_FILE);
@@ -136,6 +176,7 @@ CONSOLE_APP_MAIN
 	Expect("form F { bogus; }", "unknown keyword");
 
 	TestEdit();
+	TestHandlers();
 
 	LOG("============ OK");
 }

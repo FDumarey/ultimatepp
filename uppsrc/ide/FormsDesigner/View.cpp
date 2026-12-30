@@ -116,6 +116,7 @@ void FormView::Clear()
 	parent.Clear();
 	splitframes.Clear();
 	owned.Clear();
+	usc.Clear();
 	form = NULL;
 }
 
@@ -156,6 +157,17 @@ Ctrl& FormView::MakeCtrl(const String& type, const String& name)
 		Option& o = Make<Option>();
 		o.SetLabel(name);
 		return o;
+	}
+	if(t != "ParentCtrl" && LayoutTypes().Find(t) >= 0) {
+		// drawn by the Paint method of the .usc description, as in layouts
+		LayoutItem& item = usc.Add();
+		item.charset = CHARSET_UTF8;
+		item.hide = false;
+		item.Create(t);
+		item.variable = name;
+		LayoutItemView& v = Make<LayoutItemView>();
+		v.item = &item;
+		return v;
 	}
 	Placeholder& p = Make<Placeholder>();
 	p.text = t == "ParentCtrl" ? name : name + " : " + type;

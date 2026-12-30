@@ -38,6 +38,7 @@ private:
 
 	Array<Ctrl>                      owned;
 	Array<SplitterFrame>             splitframes;
+	Array<LayoutItem>                usc; // controls drawn from their .usc description
 	VectorMap<String, Ctrl *>        named;
 	VectorMap<String, String>        parent; // element -> containing splitter or tabs
 	VectorMap<String, Tuple<TabCtrl *, int>> tabbed; // pages of the tabs
@@ -52,9 +53,10 @@ private:
 
 void ShowFormPreview(const Form& form, FormLayouts& layouts);
 
-// Dialogs; return false when cancelled
-bool EditItems(const Form& form, FormDecor& bar);
-bool EditActions(Form& form);
+// Dialogs; return false when cancelled. "jump" receives the action whose handler
+// the user asked to see.
+bool EditItems(const Form& form, FormDecor& bar, String& jump);
+bool EditActions(Form& form, String& jump);
 
 // Properties of the selected element, built like those of the layout designer:
 // type and name on top, one row for each property below
@@ -126,5 +128,9 @@ private:
 void RegisterFormsDesigner();
 // Set by TheIDE: opens a .lay file in the layout designer
 extern UPP::Event<const UPP::String&, const UPP::String&> FormsEditLayout;
+// Set by TheIDE: opens the handler of (.forms file, form, action), adding it if missing
+extern UPP::Event<const UPP::String&, const UPP::String&, const UPP::String&> FormsGotoHandler;
+// Set by TheIDE: control classes described by the .usc files of the project
+extern UPP::Event<UPP::Vector<UPP::String>&> FormsCustomCtrls;
 
 #endif

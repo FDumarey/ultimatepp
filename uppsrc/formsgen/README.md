@@ -27,6 +27,16 @@ window.
 - Double-click a menu or toolbar to edit its items, a layout to open the layout
   designer. "Actions..." edits the handlers.
 - Undo (Ctrl+Z), Redo (Ctrl+Shift+Z), "Preview" tries the form as a real window.
+- Tabs: "Add page" and "Move page left/right". Bars and frames: "Move earlier/
+  later" changes the order in which they take their space; "Resizable" switches
+  between a fixed frame and a splitter frame.
+- "Show popup" tries a popup menu. Right-click on the form gives these commands.
+- "Go to ..." (properties, right-click, or double-click an item in the menu
+  editor) opens the handler in the class derived from `With<Form>`, and offers
+  to add it when it is missing. Sources are searched in the folder of the
+  `.forms` file.
+- Controls described by `.usc` files of the project appear in the toolbox and are
+  drawn by their `Paint`. Include their header before the `.forms.h`.
 
 Saving rewrites the `.forms.h`. The designer writes the `.forms` file in its own
 formatting, so comments and blank lines are not kept (it asks first when there

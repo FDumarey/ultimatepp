@@ -87,6 +87,23 @@ FormDecor *FindDecor(Form& f, const String& name);
 String     UniqueName(const Form& f, const String& prefix, const FormNode *also = NULL);
 void       InsertNode(Form& f, const String& target, int where, FormNode *n);
 bool       MoveNode(Form& f, const String& name, const String& target, int where);
+// Moves a tab page or a bar or frame among its neighbours
+bool       MovePage(Form& f, const String& name, int delta);
+bool       MoveDecor(Form& f, const String& name, int delta);
+
+// Where the handler of an action is, or has to be added, in the C++ sources
+struct HandlerTarget : Moveable<HandlerTarget> {
+	String path;
+	String classname;
+	int    line = 0;   // from 0
+	int    column = 0; // in characters
+	String insert;     // text to insert there; empty if the handler exists
+};
+
+// "source" maps file paths to their text; false if no class derives from With<form>
+bool       LocateHandler(const VectorMap<String, String>& source, const String& form,
+                         const String& action, HandlerTarget& target);
+
 bool       RemoveElement(Form& f, const String& name);
 void       Rename(Form& f, const String& from, const String& to);
 

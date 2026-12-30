@@ -386,6 +386,61 @@ void AppMain___()
 		void RegisterLayDes(); RegisterLayDes();
 		void RegisterIconDes(); RegisterIconDes();
 		RegisterFormsDesigner();
+		FormsCustomCtrls = [](Vector<String>& r) {
+			Ide *ide = TheIde();
+			if(!ide || IsNull(ide->main))
+				return;
+			Workspace wspc;
+			wspc.Scan(ide->main);
+			for(int i = 0; i < wspc.GetCount(); i++) {
+				if(findarg(wspc[i], "CtrlLib", "CtrlCore") >= 0) // standard controls
+					continue;
+				const Package& p = wspc.GetPackage(i);
+				for(int j = 0; j < p.file.GetCount(); j++) {
+					String path = SourcePath(wspc[i], p.file[j]);
+					if(ToLower(GetFileExt(path)) != ".usc")
+						continue;
+					for(const String& line : Split(LoadFile(path), '\n'))
+						try {
+							CParser q(line);
+							if(q.Id("ctrl") && q.IsId())
+								r.Add(q.ReadId());
+						}
+						catch(CParser::Error) {}
+				}
+			}
+		};
+		FormsGotoHandler = [](const String& forms, const String& form, const String& action) {
+			Ide *ide = TheIde();
+			if(!ide)
+				return;
+			// the handler is looked for in the sources next to the .forms file
+			VectorMap<String, String> source;
+			for(FindFile ff(AppendFileName(GetFileFolder(forms), "*.*")); ff; ff.Next()) {
+				String name = ToLower(ff.GetName());
+				if(ff.IsFile() && !name.EndsWith(".forms.h")
+				   && findarg(GetFileExt(name), ".cpp", ".h", ".cc", ".cxx", ".hpp") >= 0)
+					source.Add(ff.GetPath(), LoadFile(ff.GetPath()));
+			}
+			HandlerTarget t;
+			if(!LocateHandler(source, form, action, t)) {
+				Exclamation("No class derived from [* With" + DeQtf(form) + "] was found in the folder "
+				            "of this file.&Write it first, for example \1struct App : With"
+				            + form + "<TopWindow> {};");
+				return;
+			}
+			if(!t.insert.IsEmpty() &&
+			   !PromptYesNo("Add [* " + DeQtf(action) + "()] to class [* " + DeQtf(t.classname) + "]?"))
+				return;
+			ide->EditFile(t.path);
+			if(!t.insert.IsEmpty()) {
+				ide->editor.Insert(ide->editor.GetPos64(t.line, t.column), t.insert.ToWString());
+				if(t.insert.StartsWith("\n"))
+					t.line++;
+			}
+			ide->editor.SetCursor(ide->editor.GetPos64(t.line));
+			ide->editor.SetFocus();
+		};
 		FormsEditLayout = [](const String& file, const String& layout) {
 			if(Ide *ide = TheIde()) {
 				ide->EditFile(file);

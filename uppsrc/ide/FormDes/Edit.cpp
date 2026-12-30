@@ -205,6 +205,31 @@ bool MoveNode(Form& f, const String& name, const String& target, int where)
 	return true;
 }
 
+bool MovePage(Form& f, const String& name, int delta)
+{
+	Place p = Locate(f, name);
+	if(!p.parent || p.parent->kind != FormNode::TABS)
+		return false;
+	int to = p.index + delta;
+	if(to < 0 || to >= p.parent->child.GetCount())
+		return false;
+	p.parent->child.Swap(p.index, to);
+	return true;
+}
+
+bool MoveDecor(Form& f, const String& name, int delta)
+{
+	for(int i = 0; i < f.decor.GetCount(); i++)
+		if(f.decor[i].name == name) {
+			int to = i + delta;
+			if(to < 0 || to >= f.decor.GetCount())
+				return false;
+			f.decor.Swap(i, to);
+			return true;
+		}
+	return false;
+}
+
 bool RemoveElement(Form& f, const String& name)
 {
 	for(int i = 0; i < f.decor.GetCount(); i++)

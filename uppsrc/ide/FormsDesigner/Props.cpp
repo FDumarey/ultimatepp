@@ -84,7 +84,6 @@ PropertyPanel::PropertyPanel()
 		if(apply)
 			PostCallback([apply, value] { apply(value); });
 	};
-	AddFrame(LeftSeparatorFrame()); // divides the panel from the form
 	AddFrame(head);
 	AddFrame(ThinInsetFrame());
 	AfterCreate();
