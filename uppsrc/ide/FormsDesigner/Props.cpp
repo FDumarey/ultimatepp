@@ -2,6 +2,17 @@
 
 namespace Upp {
 
+namespace {
+
+// Margin around the type and name fields, as in the layout designer
+struct HeadFrame : CtrlFrame {
+	void FrameLayout(Rect& r) override                 { r.bottom -= 4; r.left += 2; r.right -= 2; }
+	void FramePaint(Draw& w, const Rect& r) override   { w.DrawRect(r, SColorFace()); }
+	void FrameAddSize(Size& sz) override               { sz.cy += 4; sz.cx += 4; }
+};
+
+}
+
 bool PropertyPanel::Editor::Key(dword key, int count)
 {
 	if(key == K_ENTER) {
@@ -17,12 +28,24 @@ void PropertyPanel::Editor::LostFocus()
 	Commit();
 }
 
+bool PropertyPanel::Editor::Pending()
+{
+	return set && (String)~*this != original;
+}
+
+void PropertyPanel::Editor::Load(const String& value, Event<const String&> set_)
+{
+	original = value;
+	set = set_;
+	*this <<= value;
+}
+
 // The change is posted, as applying it rebuilds the panel
 void PropertyPanel::Editor::Commit()
 {
-	String value = (String)~*this;
-	if(panel->clearing || value == original)
+	if(panel->clearing || !Pending())
 		return;
+	String value = (String)~*this;
 	original = value;
 	Event<const String&> apply = set;
 	panel->PostCallback([apply, value] { apply(value); });
@@ -30,84 +53,155 @@ void PropertyPanel::Editor::Commit()
 
 void PropertyPanel::Flush()
 {
-	for(Ctrl& c : item)
-		if(Editor *e = dynamic_cast<Editor *>(&c)) {
+	Vector<Editor *> editor;
+	editor.Add(&name);
+	editor.Add(&typeedit);
+	for(ItemProperty& r : row)
+		if(TextRow *t = dynamic_cast<TextRow *>(&r))
+			editor.Add(&t->Get());
+	for(Editor *e : editor)
+		if(e->Pending()) {
 			String value = (String)~*e;
-			if(value != e->original) {
-				e->original = value;
-				Event<const String&> apply = e->set;
-				apply(value); // may rebuild the panel
-				return;
-			}
+			e->original = value;
+			Event<const String&> apply = e->set;
+			apply(value); // may rebuild the panel
+			return;
 		}
+}
+
+PropertyPanel::PropertyPanel()
+{
+	name.panel = typeedit.panel = this;
+	head.Height(EditField::GetStdHeight() + 4);
+	head.Horz(typebox, name);
+	head.SetFrame(Single<HeadFrame>());
+	typebox.Add(typelist.SizePos());
+	typebox.Add(typeedit.SizePos());
+	typeedit.WhenSelect << [this] { typeedit.Commit(); };
+	typelist << [this] {
+		String value = (String)~typelist;
+		Event<const String&> apply = typeset;
+		if(apply)
+			PostCallback([apply, value] { apply(value); });
+	};
+	AddFrame(LeftSeparatorFrame()); // divides the panel from the form
+	AddFrame(head);
+	AddFrame(ThinInsetFrame());
+	AfterCreate();
+	Clear();
 }
 
 void PropertyPanel::Clear()
 {
 	clearing = true;
-	item.Clear();
-	y = Zy(4);
+	PropertyPane::Clear();
+	row.Clear();
+	Name(String(), Null);
+	Type(String());
 	clearing = false;
 }
 
-template <class T>
-T& PropertyPanel::Place(const char *label)
+void PropertyPanel::Name(const String& s, Event<const String&> set)
 {
-	int cy = EditField::GetStdHeight();
-	if(label) {
-		Label& l = static_cast<Label&>(item.Add(new Label));
-		l.SetLabel(label);
-		Add(l.LeftPos(Zx(4), Zx(70)).TopPos(y, cy));
-	}
-	T& t = static_cast<T&>(item.Add(new T));
-	Add(t.HSizePos(label ? Zx(76) : Zx(4), Zx(4)).TopPos(y, cy));
-	y += cy + Zy(4);
-	return t;
+	name.Load(s, set);
+	name.Enable((bool)set);
 }
 
-void PropertyPanel::Text(const char *label, const String& value, Event<const String&> set)
+void PropertyPanel::ShowType(bool list)
 {
-	Editor& e = Place<Editor>(label);
-	e.panel = this;
-	e.original = value;
-	e.set = set;
-	e <<= value;
+	typelist.Show(list);
+	typeedit.Show(!list);
+}
+
+void PropertyPanel::Type(const String& type)
+{
+	typeedit.Load(type, Null);
+	typeedit.Disable();
+	ShowType(false);
+}
+
+void PropertyPanel::TypeList(const String& type, const Vector<String>& types,
+                             Event<const String&> set)
+{
+	typeedit.Load(String(), Null);
+	typelist.Clear();
+	for(const String& s : types)
+		typelist.Add(s);
+	if(typelist.FindKey(type) < 0)
+		typelist.Add(type);
+	typelist <<= type;
+	typeset = set;
+	ShowType(true);
+}
+
+void PropertyPanel::TypeEdit(const String& type, const Vector<String>& suggested,
+                             Event<const String&> set)
+{
+	typeedit.ClearList();
+	for(const String& s : suggested)
+		typeedit.AddList(s);
+	typeedit.Load(type, set);
+	typeedit.Enable();
+	ShowType(false);
+}
+
+template <class T>
+T& PropertyPanel::Row(const char *label, const Value& defval)
+{
+	T *r = new T;
+	row.Add(r);
+	r->name = label;
+	r->defval = defval;
+	return *r;
+}
+
+void PropertyPanel::Text(const char *label, const String& value, const String& defval,
+                         Event<const String&> set)
+{
+	TextRow& r = Row<TextRow>(label, defval);
+	r.Get().panel = this;
+	r.Get().Load(value, set);
+	Add(r);
 }
 
 void PropertyPanel::Choice(const char *label, const String& value, const Vector<String>& choices,
                            Event<const String&> set)
 {
-	DropList& d = Place<DropList>(label);
+	ChoiceRow& r = Row<ChoiceRow>(label, value);
+	DropList& d = r.Get();
 	for(const String& s : choices)
 		d.Add(s);
 	if(d.FindKey(value) < 0)
 		d.Add(value);
 	d <<= value;
-	d << [this, &d, set] {
+	d.WhenAction = [this, &d, set] {
 		String v = (String)~d;
 		PostCallback([set, v] { set(v); });
 	};
+	Add(r);
 }
 
 void PropertyPanel::Check(const char *label, bool value, Event<bool> set)
 {
-	Option& o = Place<Option>(NULL);
-	o.SetLabel(label);
+	CheckRow& r = Row<CheckRow>(label, 0);
+	Option& o = r.Get();
 	o <<= (int)value;
-	o << [this, &o, set] {
+	o.WhenAction = [this, &o, set] {
 		bool v = (int)~o;
 		PostCallback([set, v] { set(v); });
 	};
+	Add(r);
 }
 
 void PropertyPanel::Command(const char *label, Event<> action)
 {
-	Button& b = Place<Button>(NULL);
-	b.SetLabel(label);
-	b << [this, action] {
+	CommandRow& r = Row<CommandRow>("", Value());
+	r.button.SetLabel(label);
+	r.button << [this, action] {
 		Event<> a = action;
 		PostCallback([a] { a(); });
 	};
+	Add(r);
 }
 
 }

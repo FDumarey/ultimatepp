@@ -1,15 +1,20 @@
 #include "FormsDesigner.h"
 
+// icons of TheIDE, linked from the ide package
+#define IMAGECLASS IdeImg
+#define IMAGEFILE  <ide/ide.iml>
+#include <Draw/iml_header.h>
+
 Upp::Event<const Upp::String&, const Upp::String&> FormsEditLayout;
 
 namespace Upp {
 
 namespace {
 
-const char *sTools[] = {
-	"Menubar", "Toolbar", "Statusbar", "Popup menu", "Frame", "SplitterFrame",
-	"Panel", "Tabs", "Layout",
-	"LineEdit", "DocEdit", "EditString", "Button", "Option", "DropList", "TreeCtrl", "ArrayCtrl"
+const char *sTools[] = { // in alphabetical order
+	"ArrayCtrl", "Button", "DocEdit", "DropList", "EditString", "Frame", "Layout",
+	"LineEdit", "Menubar", "Option", "Panel", "Popup menu", "SplitterFrame",
+	"Statusbar", "Tabs", "Toolbar", "TreeCtrl"
 };
 
 const char *sDnD = "formdes";
@@ -251,6 +256,7 @@ struct ToolList : ArrayCtrl {
 	ToolList()
 	{
 		AddColumn("Toolbox");
+		NoHeader();
 		Tip("Drag onto the form, or double-click to add at the selection");
 		for(const char *s : sTools)
 			Add(s);
@@ -258,13 +264,29 @@ struct ToolList : ArrayCtrl {
 	}
 };
 
+// The list of tools below its title
+struct Toolbox : ParentCtrl {
+	Label    title;
+	ToolList list;
+
+	Toolbox()
+	{
+		int cy = StdFont().GetCy() + Zy(8);
+		title.SetLabel("Toolbox");
+		title.SetFont(StdFont().Bold());
+		title.SetInk(IsDarkTheme() ? LtBlue() : Blue());
+		Add(title.HSizePos(Zx(4), 0).TopPos(0, cy));
+		Add(list.HSizePos().VSizePos(cy, 0));
+	}
+};
+
 struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 	String         filename;
 	FormFile       file;
 	FormLayouts    layouts;
-	MenuBar        bar;
+	ToolBar        bar;
 	Splitter       split, leftsplit;
-	ToolList       tools;
+	Toolbox        toolbox;
 	TreeCtrl       tree;
 	FormCanvas     canvas;
 	PropertyPanel  props;
@@ -564,41 +586,52 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 					EditItems(f, *d);
 			}, id);
 		};
+		auto TypeName = [this](const String& s, Event<> change) {
+			if(!IsType(s))
+				return Refuse("That is not a class name.");
+			change();
+		};
+		Vector<String> ctrls = Split("ParentCtrl;ArrayCtrl;Button;DocEdit;DropList;EditString;LineEdit;Option;TreeCtrl", ';');
 		if(FormDecor *d = FindDecor(*f, id)) {
-			props.Text("Name", id, [this, id](const String& s) { SetName(id, s); });
+			props.Name(id, [this, id](const String& s) { SetName(id, s); });
 			auto Set = [this, id](Event<FormDecor&> change) {
 				Apply([&](Form& f) { if(FormDecor *d = FindDecor(f, id)) change(*d); }, id);
 			};
 			if(d->kind == FormDecor::FRAME || d->kind == FormDecor::SPLITFRAME) {
+				props.TypeEdit(d->type, ctrls, [Set, TypeName](const String& s) {
+					TypeName(s, [&] { Set([&](FormDecor& d) { d.type = s; }); });
+				});
 				props.Choice("Side", d->side, Split("left;top;right;bottom", ';'),
 				             [Set](const String& s) { Set([&](FormDecor& d) { d.side = s; }); });
-				props.Choice("Type", d->type, Split("ParentCtrl;TreeCtrl;ArrayCtrl;LineEdit;DocEdit;EditString;DropList", ';'),
-				             [Set](const String& s) { Set([&](FormDecor& d) { d.type = s; }); });
-				props.Text("Size", AsString(d->size), [this, Set](const String& s) {
+				props.Text("Size", AsString(d->size), AsString(d->size), [this, Set](const String& s) {
 					int n = ScanInt(s);
 					if(IsNull(n) || n < 1 || n > 10000)
 						return Refuse("Size is a number from 1 to 10000.");
 					Set([&](FormDecor& d) { d.size = n; });
 				});
 			}
+			else
+				props.Type(d->kind == FormDecor::MENUBAR ? "MenuBar"
+				           : d->kind == FormDecor::TOOLBAR ? "ToolBar"
+				           : d->kind == FormDecor::STATUSBAR ? "StatusBar" : "Popup menu");
 			if(d->kind == FormDecor::MENUBAR || d->kind == FormDecor::TOOLBAR || d->kind == FormDecor::POPUP)
 				props.Command("Edit items...", Items);
 		}
 		else
 		if(FormNode *n = FindNode(*f, id)) {
-			props.Text("Name", id, [this, id](const String& s) { SetName(id, s); });
+			props.Name(id, [this, id](const String& s) { SetName(id, s); });
 			auto Set = [this, id](Event<FormNode&> change) {
 				Apply([&](Form& f) { if(FormNode *n = FindNode(f, id)) change(*n); }, id);
 			};
 			if(n->kind == FormNode::CTRL)
-				props.Text("Type", n->type, [this, Set](const String& s) {
-					if(!IsType(s))
-						return Refuse("That is not a class name.");
-					Set([&](FormNode& n) { n.type = s; });
+				props.TypeEdit(n->type, ctrls, [Set, TypeName](const String& s) {
+					TypeName(s, [&] { Set([&](FormNode& n) { n.type = s; }); });
 				});
+			if(n->kind == FormNode::TABS)
+				props.Type("TabCtrl");
 			if(n->kind == FormNode::LAYOUT) {
 				VectorMap<String, String> all = AllLayouts();
-				props.Choice("Layout", n->type, all.GetKeys(), [this, Set](const String& s) {
+				props.TypeList(n->type, all.GetKeys(), [this, Set](const String& s) {
 					String lay = AllLayouts().Get(s, String());
 					Set([&](FormNode& n) { UseLayoutFile(lay); n.type = s; });
 				});
@@ -606,12 +639,13 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 				props.Command("Edit layout...", [this, type] { EditLayout(type); });
 			}
 			if(n->kind == FormNode::SPLITTER) {
+				props.Type("Splitter");
 				props.Choice("Direction", n->vert ? "vert" : "horz", Split("horz;vert", ';'),
 				             [Set](const String& s) { Set([&](FormNode& n) { n.vert = s == "vert"; }); });
 				String pos;
 				for(int i : n->pos)
 					pos << (IsNull(pos) ? "" : ", ") << i;
-				props.Text("Positions", pos, [Set](const String& s) {
+				props.Text("Positions", pos, String(), [Set](const String& s) {
 					Set([&](FormNode& n) {
 						n.pos.Clear();
 						for(const String& v : Split(s, ','))
@@ -621,16 +655,17 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 			}
 			FormNode *up = FindParent(*f, id);
 			if(up && up->kind == FormNode::TABS)
-				props.Text("Tab title", n->tab, [Set](const String& s) { Set([&](FormNode& n) { n.tab = s; }); });
+				props.Text("Tab title", n->tab, String(),
+				           [Set](const String& s) { Set([&](FormNode& n) { n.tab = s; }); });
 		}
 		else {
 			auto Set = [this](Event<Form&> change) { Apply(change, String()); };
-			props.Text("Name", f->name, [this, Set](const String& s) {
+			props.Name(f->name, [this, Set](const String& s) {
 				if(!IsName(s))
 					return Refuse("A name consists of letters, digits and _.");
 				Set([&](Form& f) { f.name = s; });
 			});
-			props.Choice("Base", f->base, Split("TopWindow;ParentCtrl;StaticRect", ';'), [Set](const String& s) {
+			props.TypeList(f->base, Split("TopWindow;ParentCtrl;StaticRect", ';'), [Set](const String& s) {
 				Set([&](Form& f) {
 					f.base = s;
 					if(s != "TopWindow") { // these only exist for a window
@@ -640,7 +675,8 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 				});
 			});
 			if(f->base == "TopWindow")
-				props.Text("Title", f->title, [Set](const String& s) { Set([&](Form& f) { f.title = s; }); });
+				props.Text("Title", f->title, String(),
+				           [Set](const String& s) { Set([&](Form& f) { f.title = s; }); });
 			auto Extent = [this, Set](bool horz) {
 				return [this, Set, horz](const String& s) {
 					int n = ScanInt(s);
@@ -653,8 +689,10 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 					});
 				};
 			};
-			props.Text("Width", f->size.cx > 0 ? AsString(f->size.cx) : String(), Extent(true));
-			props.Text("Height", f->size.cy > 0 ? AsString(f->size.cy) : String(), Extent(false));
+			String cx = f->size.cx > 0 ? AsString(f->size.cx) : String();
+			String cy = f->size.cy > 0 ? AsString(f->size.cy) : String();
+			props.Text("Width", cx, cx, Extent(true));
+			props.Text("Height", cy, cy, Extent(false));
 			if(f->base == "TopWindow") {
 				props.Check("Sizeable", f->sizeable, [Set](bool b) { Set([&](Form& f) { f.sizeable = b; }); });
 				props.Check("Zoomable", f->zoomable, [Set](bool b) { Set([&](Form& f) { f.zoomable = b; }); });
@@ -835,11 +873,11 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 
 	void DragTool()
 	{
-		if(!tools.IsCursor())
+		if(!toolbox.list.IsCursor())
 			return;
-		dragtool = (String)tools.GetKey();
+		dragtool = (String)toolbox.list.GetKey();
 		dragelement.Clear();
-		tools.DoDragAndDrop(sDnD, Image(), DND_COPY);
+		toolbox.list.DoDragAndDrop(sDnD, Image(), DND_COPY);
 		canvas.glass.DragLeave();
 	}
 
@@ -858,9 +896,9 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 	void UseTool()
 	{
 		Form *f = CurrentForm();
-		if(!f || !tools.IsCursor())
+		if(!f || !toolbox.list.IsCursor())
 			return;
-		String tool = (String)tools.GetKey();
+		String tool = (String)toolbox.list.GetKey();
 		String target = FindNode(*f, selected) ? selected
 		                : f->content ? f->content->name : String();
 		AddTool(tool, target, AT_BOTTOM, "left");
@@ -983,17 +1021,22 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 		Load();
 	}
 
+	// shown in the toolbar (the text is the hint there) and in the Edit menu
 	void Commands(Bar& menu)
 	{
 		bool ok = !broken;
-		menu.Add(ok, "Preview", [this] { Preview(); });
-		menu.Add(ok && undo.GetCount(), "Undo", [this] { UndoRedo(undo, redo); });
-		menu.Add(ok && redo.GetCount(), "Redo", [this] { UndoRedo(redo, undo); });
-		menu.Add(CanDelete(), "Delete", [this] { Delete(); });
-		menu.Add(ok, "Actions...", [this] { Actions(); });
-		menu.Add(ok, "New form", [this] { AddForm(); });
-		menu.Add(ok && file.form.GetCount() > 1, "Remove form", [this] { RemoveForm(); });
-		menu.Add("Reload", [this] { Reload(); });
+		menu.Add(ok, "Preview", IdeImg::execute(), [this] { Preview(); });
+		menu.Separator();
+		menu.Add(ok && undo.GetCount(), "Undo", CtrlImg::undo(), [this] { UndoRedo(undo, redo); });
+		menu.Add(ok && redo.GetCount(), "Redo", CtrlImg::redo(), [this] { UndoRedo(redo, undo); });
+		menu.Add(CanDelete(), "Delete", CtrlImg::remove(), [this] { Delete(); });
+		menu.Separator();
+		menu.Add(ok, "Actions...", LayImg::Members(), [this] { Actions(); });
+		menu.Separator();
+		menu.Add(ok, "New form", CtrlImg::new_doc(), [this] { AddForm(); });
+		menu.Add(ok && file.form.GetCount() > 1, "Remove form", LayImg::Remove(), [this] { RemoveForm(); });
+		menu.Separator();
+		menu.Add("Reload", CtrlImg::open(), [this] { Reload(); });
 	}
 
 	void SyncBar()                           { bar.Set([this](Bar& menu) { Commands(menu); }); }
@@ -1046,8 +1089,8 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 	{
 		AddFrame(bar);
 		Add(split.SizePos());
-		leftsplit.Vert(tools, tree);
-		leftsplit.SetPos(4200);
+		leftsplit.Vert(toolbox, tree);
+		leftsplit.SetPos(4500);
 		split.Horz();
 		split << leftsplit << canvas << props;
 		// SetPos is limited by the neighbouring bar, hence twice
@@ -1056,8 +1099,8 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 		split.SetPos(2000, 0);
 		canvas.glass.owner = this;
 		tree.WhenSel = [this] { TreeSelected(); };
-		tools.WhenDrag = [this] { DragTool(); };
-		tools.WhenLeftDouble = [this] { UseTool(); };
+		toolbox.list.WhenDrag = [this] { DragTool(); };
+		toolbox.list.WhenLeftDouble = [this] { UseTool(); };
 	}
 };
 

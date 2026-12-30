@@ -56,17 +56,27 @@ void ShowFormPreview(const Form& form, FormLayouts& layouts);
 bool EditItems(const Form& form, FormDecor& bar);
 bool EditActions(Form& form);
 
-// Column of labelled editors for the selected element
-class PropertyPanel : public StaticRect {
+// Properties of the selected element, built like those of the layout designer:
+// type and name on top, one row for each property below
+class PropertyPanel : public PropertyPane {
 public:
 	void Clear();
-	void Text(const char *label, const String& value, Event<const String&> set);
+	// Type and name of the element; an empty event makes the field read only
+	void Name(const String& name, Event<const String&> set);
+	void Type(const String& type);
+	void TypeList(const String& type, const Vector<String>& types, Event<const String&> set);
+	void TypeEdit(const String& type, const Vector<String>& suggested, Event<const String&> set);
+	// A value different from "defval" shows its label in bold
+	void Text(const char *label, const String& value, const String& defval,
+	          Event<const String&> set);
 	void Choice(const char *label, const String& value, const Vector<String>& choices,
 	            Event<const String&> set);
 	void Check(const char *label, bool value, Event<bool> set);
 	void Command(const char *label, Event<> action);
 	// Applies a text that is typed but not yet confirmed
 	void Flush();
+
+	PropertyPanel();
 
 private:
 	struct Editor : EditString {
@@ -77,15 +87,40 @@ private:
 		bool Key(dword key, int count) override;
 		void LostFocus() override;
 		void Commit();
+		bool Pending();
+		void Load(const String& value, Event<const String&> set);
 	};
 
-	Array<Ctrl> item;
-	int         y = 0;
-	bool        clearing = false;
+	struct TextRow : EditorProperty<Editor> {
+		Editor& Get()                            { return editor; }
+	};
 
-	template <class T> T& Place(const char *label);
+	struct ChoiceRow : EditorProperty<DropList> {
+		DropList& Get()                          { return editor; }
+	};
+
+	struct CheckRow : EditorProperty<Option> {
+		Option& Get()                            { return editor; }
+		CheckRow()                               { editor.TopPos(3); }
+	};
+
+	struct CommandRow : ItemProperty {
+		Button button;
+		CommandRow()                             { Add(button.HSizePos(Zx(2), Zx(2)).VSizePos(1, 2)); }
+	};
+
+	FrameTop<Splitter>     head;
+	StaticRect             typebox;
+	DropList               typelist;
+	WithDropChoice<Editor> typeedit;
+	Editor                 name;
+	Event<const String&>   typeset;
+	Array<ItemProperty>    row;
+	bool                   clearing = false;
+
+	template <class T> T& Row(const char *label, const Value& defval);
+	void ShowType(bool list);
 };
-
 }
 
 void RegisterFormsDesigner();
