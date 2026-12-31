@@ -357,12 +357,12 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 			return;
 		props.Flush();
 		String text = SaveForms(file);
-		if(text == saved)
-			return;
-		if(!SaveChangedFileFinish(filename, text))
-			return;
-		saved = text;
-		try {
+		if(text != saved) {
+			if(!SaveChangedFileFinish(filename, text))
+				return;
+			saved = text;
+		}
+		try { // writes only if the header is out of date
 			UpdateFormsHeader(filename);
 		}
 		catch(CParser::Error& e) {
@@ -502,13 +502,13 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 		int q = tree.IsCursor() ? node.Find(tree.GetCursor()) : -1;
 		String name = q >= 0 ? node[q].b : String();
 		Form *f = CurrentForm();
-		auto Item = [&](const char *text, int delta) {
+		auto Item = [&](const char *text, const Image& img, int delta) {
 			// posted: moving rebuilds the tree that shows this menu
-			menu.Add(f && CanMove(*f, name, delta), text,
+			menu.Add(f && CanMove(*f, name, delta), text, img,
 			         [this, name, delta] { PostCallback([this, name, delta] { Move(name, delta); }); });
 		};
-		Item("Move Up", -1);
-		Item("Move Down", 1);
+		Item("Move Up", IdeImg::arrow_up(), -1);
+		Item("Move Down", IdeImg::arrow_down(), 1);
 	}
 
 	void AddNode(int parent, int form, const FormNode& n)
@@ -848,7 +848,7 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 			else
 			if(const FormAction *a = f->FindAction(m.action)) {
 				String action = a->name;
-				menu.Add(a->text, [this, action] { GotoHandler(action); });
+				menu.Add(a->text, ActionImage(a->image), [this, action] { GotoHandler(action); });
 			}
 	}
 
@@ -893,43 +893,43 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 		// the menu only picks a command; it runs when the menu is gone
 		Event<> command;
 		MenuBar::Execute([&](Bar& menu) {
-			auto Add = [&](Bar& bar, const String& text, Event<> e) {
-				bar.Add(text, [&command, e] { command = e; });
+			auto Add = [&](Bar& bar, const Image& img, const String& text, Event<> e) {
+				bar.Add(text, img, [&command, e] { command = e; });
 			};
 			auto Handlers = [&](Bar& bar, const Vector<String>& actions) {
 				for(const String& a : actions)
-					Add(bar, "Go to " + a, [this, a] { GotoHandler(a); });
+					Add(bar, IdeImg::Go_forward(), "Go to " + a, [this, a] { GotoHandler(a); });
 			};
 			if(d && (d->kind == FormDecor::MENUBAR || d->kind == FormDecor::TOOLBAR
 			         || d->kind == FormDecor::POPUP)) {
-				Add(menu, "Edit items...", [this, name] { Items(name); });
+				Add(menu, IdeImg::pencil(), "Edit items...", [this, name] { Items(name); });
 				Handlers(menu, UsedActions(d->item));
 				menu.Separator();
 			}
 			if(page || n && n->kind == FormNode::TABS)
-				Add(menu, "Add page", [this, name] { AddPage(name); });
+				Add(menu, IdeImg::add(), "Add page", [this, name] { AddPage(name); });
 			if(page) {
-				Add(menu, "Move page left", [this, name] { Move(name, -1); });
-				Add(menu, "Move page right", [this, name] { Move(name, 1); });
+				Add(menu, CtrlImg::go_back(), "Move page left", [this, name] { Move(name, -1); });
+				Add(menu, CtrlImg::go_forward(), "Move page right", [this, name] { Move(name, 1); });
 			}
 			if(n && n->kind == FormNode::LAYOUT) {
 				String type = n->type;
-				Add(menu, "Edit layout...", [this, type] { EditLayout(type); });
+				Add(menu, LayImg::Layout(), "Edit layout...", [this, type] { EditLayout(type); });
 			}
 			for(const FormDecor& q : f->decor)
 				if(q.kind == FormDecor::POPUP) {
 					String id = q.name;
-					Add(menu, "Show popup " + id, [this, id] { ShowPopup(id); });
+					Add(menu, CtrlImg::menu_window(), "Show popup " + id, [this, id] { ShowPopup(id); });
 				}
 			if(!d && !n && f->action.GetCount())
-				menu.Sub("Go to handler", [&](Bar& bar) {
+				menu.Sub("Go to handler", IdeImg::Go_forward(), [&](Bar& bar) {
 					for(const FormAction& a : f->action) {
 						String id = a.name;
-						Add(bar, id, [this, id] { GotoHandler(id); });
+						Add(bar, IdeImg::Go_forward(), id, [this, id] { GotoHandler(id); });
 					}
 				});
 			if(d || n)
-				Add(menu, "Delete", [this] { Delete(); });
+				Add(menu, CtrlImg::remove(), "Delete", [this] { Delete(); });
 		});
 		if(command)
 			command();

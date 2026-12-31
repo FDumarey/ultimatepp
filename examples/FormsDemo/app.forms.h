@@ -1,5 +1,6 @@
 // GENERATED from app.forms - do not edit
-#pragma once
+#ifndef FORMS_app_forms_MainForm
+#define FORMS_app_forms_MainForm
 
 template <class T>
 struct WithMainForm : public T {
@@ -88,3 +89,5 @@ struct WithMainForm : public T {
 		this->SetRect(Size(Zx(800), Zy(500)));
 	}
 };
+
+#endif

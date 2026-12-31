@@ -124,6 +124,9 @@ private:
 	void ShowType(bool list);
 };
 
+// Image of an action as it is written in the .forms file
+Image ActionImage(const String& id);
+
 // The handlers of a form, one row each, with a button that goes to the code
 class HandlerPanel : public PropertyPane {
 public:

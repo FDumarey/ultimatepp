@@ -35,6 +35,17 @@ LayoutData *FormLayouts::Find(const String& name)
 	return NULL;
 }
 
+Image ActionImage(const String& id)
+{
+	String name = id;
+	if(name.TrimStart("Upp::"), name.TrimStart("CtrlImg::")) {
+		int q = CtrlImg::Find(name);
+		if(q >= 0)
+			return CtrlImg::Get(q);
+	}
+	return IsNull(id) ? Image() : CtrlImg::help(); // image of the user's own .iml
+}
+
 namespace {
 
 // One control of a layout, painted the same way as in the layout designer
@@ -57,17 +68,6 @@ struct Placeholder : Ctrl {
 		w.DrawText((sz.cx - tsz.cx) / 2, (sz.cy - tsz.cy) / 2, text, StdFont(), SColorText());
 	}
 };
-
-Image ActionImage(const String& id)
-{
-	String name = id;
-	if(name.TrimStart("Upp::"), name.TrimStart("CtrlImg::")) {
-		int q = CtrlImg::Find(name);
-		if(q >= 0)
-			return CtrlImg::Get(q);
-	}
-	return IsNull(id) ? Image() : CtrlImg::help(); // image of the user's own .iml
-}
 
 // Good enough for showing the accelerator next to a menu item
 dword ActionKey(const String& s)

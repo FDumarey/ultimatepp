@@ -21,6 +21,7 @@ NewPackageFileWindow::NewPackageFileWindow()
 	Type("hpp", "C++ header file (hpp)");
 	Type("c", "C source file");
 	Type("lay", "Layout file (dialog templates)");
+	Type("forms", "Forms file");
 	Type("iml", "Image file (icons)");
 	type.AddSeparator();
 	Type("key", "Keyboard shortcuts file");

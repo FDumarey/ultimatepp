@@ -159,11 +159,20 @@ struct Generator {
 
 String GenerateFormsHeader(const FormFile& f, const String& source_name)
 {
+	// an include guard: TheIDE warns about #pragma once when it shows the header itself
+	String guard = "FORMS_" + source_name;
+	for(const Form& q : f.form)
+		guard << '_' << q.name;
+	for(int i = 0; i < guard.GetCount(); i++)
+		if(!IsAlNum((byte)guard[i]))
+			guard.Set(i, '_');
 	String r;
 	r << "// GENERATED from " << source_name << " - do not edit\n"
-	  << "#pragma once\n";
+	  << "#ifndef " << guard << "\n"
+	  << "#define " << guard << "\n";
 	for(const Form& q : f.form)
 		r << '\n' << Generator(q).Run();
+	r << "\n#endif\n";
 	return r;
 }
 

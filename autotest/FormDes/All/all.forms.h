@@ -1,5 +1,6 @@
 // GENERATED from all.forms - do not edit
-#pragma once
+#ifndef FORMS_all_forms_AllForm_PanelForm
+#define FORMS_all_forms_AllForm_PanelForm
 
 template <class T>
 struct WithAllForm : public T {
@@ -96,3 +97,5 @@ struct WithPanelForm : public T {
 		this->Add(inner.SizePos());
 	}
 };
+
+#endif
