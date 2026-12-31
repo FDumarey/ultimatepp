@@ -124,6 +124,22 @@ HandlerTarget Locate(const String& src)
 	return t;
 }
 
+void TestMove()
+{
+	FormFile f;
+	ParseForms(f, "forms 1; form F { menubar a {} statusbar b; content splitter s horz { pos 2000, 7000; "
+	              "ctrl x : LineEdit; ctrl y : LineEdit; ctrl z : LineEdit; } }", "m.forms");
+	Form& m = f.form[0];
+	ASSERT(!CanMove(m, "a", -1) && CanMove(m, "a", 1) && !CanMove(m, "b", 1));
+	ASSERT(!CanMove(m, "s", -1) && !CanMove(m, "s", 1) && !CanMove(m, String(), 1));
+	ASSERT(!CanMove(m, "x", -1) && CanMove(m, "y", -1) && CanMove(m, "y", 1) && !CanMove(m, "z", 1));
+	ASSERT(MovePane(m, "x", 1)); // widths 2000, 5000, 3000 travel with their panes
+	FormNode& s = *FindNode(m, "s");
+	ASSERT(s.child[0].name == "y" && s.child[1].name == "x");
+	ASSERT(s.pos[0] == 5000 && s.pos[1] == 7000);
+	ASSERT(!MovePane(m, "y", -1) && !MovePane(m, "a", 1));
+}
+
 void TestHandlers()
 {
 	String head = "#include \"a.forms.h\"\nWithMain<TopWindow> *global;\n// struct X : WithMain<TopWindow> {\n";
@@ -178,6 +194,7 @@ CONSOLE_APP_MAIN
 
 	TestEdit();
 	TestHandlers();
+	TestMove();
 
 	LOG("============ OK");
 }

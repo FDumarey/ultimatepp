@@ -87,8 +87,10 @@ FormDecor *FindDecor(Form& f, const String& name);
 String     UniqueName(const Form& f, const String& prefix, const FormNode *also = NULL);
 void       InsertNode(Form& f, const String& target, int where, One<FormNode>&& node);
 bool       MoveNode(Form& f, const String& name, const String& target, int where);
-// Moves a tab page or a bar or frame among its neighbours
+// Move a bar or frame, a tab page or a splitter pane among its neighbours
+bool       CanMove(Form& f, const String& name, int delta);
 bool       MovePage(Form& f, const String& name, int delta);
+bool       MovePane(Form& f, const String& name, int delta);
 bool       MoveDecor(Form& f, const String& name, int delta);
 
 // Where the handler of an action is, or has to be added, in the C++ sources

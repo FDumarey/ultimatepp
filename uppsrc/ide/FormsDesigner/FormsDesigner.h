@@ -123,6 +123,28 @@ private:
 	template <class T> T& Row(const char *label, const Value& defval);
 	void ShowType(bool list);
 };
+
+// The handlers of a form, one row each, with a button that goes to the code
+class HandlerPanel : public PropertyPane {
+public:
+	HandlerPanel();
+
+	// the name of a handler that is in the code shows bold
+	void Set(const Vector<String>& action, const Vector<bool>& exists);
+
+	Event<const String&> WhenGoto;
+
+private:
+	struct Line : ItemProperty {
+		Button button;
+		bool   exists = false;
+
+		Value GetData() const override           { return (int)exists; } // bold if not defval
+		Line();
+	};
+
+	Array<Line> line;
+};
 }
 
 void RegisterFormsDesigner();
@@ -130,6 +152,9 @@ void RegisterFormsDesigner();
 extern UPP::Event<const UPP::String&, const UPP::String&> FormsEditLayout;
 // Set by TheIDE: opens the handler of (.forms file, form, action), adding it if missing
 extern UPP::Event<const UPP::String&, const UPP::String&, const UPP::String&> FormsGotoHandler;
+// Set by TheIDE: tells which handlers of (.forms file, form, actions) are in the sources
+extern UPP::Event<const UPP::String&, const UPP::String&, const UPP::Vector<UPP::String>&,
+                  UPP::Vector<bool>&> FormsCheckHandlers;
 // Set by TheIDE: control classes described by the .usc files of the project
 extern UPP::Event<UPP::Vector<UPP::String>&> FormsCustomCtrls;
 

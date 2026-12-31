@@ -410,11 +410,8 @@ void AppMain___()
 				}
 			}
 		};
-		FormsGotoHandler = [](const String& forms, const String& form, const String& action) {
-			Ide *ide = TheIde();
-			if(!ide)
-				return;
-			// the handler is looked for in the sources next to the .forms file
+		// the handlers are looked for in the sources next to the .forms file
+		auto FormSources = [](const String& forms) {
 			VectorMap<String, String> source;
 			for(FindFile ff(AppendFileName(GetFileFolder(forms), "*.*")); ff; ff.Next()) {
 				String name = ToLower(ff.GetName());
@@ -422,6 +419,21 @@ void AppMain___()
 				   && findarg(GetFileExt(name), ".cpp", ".h", ".cc", ".cxx", ".hpp") >= 0)
 					source.Add(ff.GetPath(), LoadFile(ff.GetPath()));
 			}
+			return source;
+		};
+		FormsCheckHandlers = [=](const String& forms, const String& form, const Vector<String>& actions,
+		                         Vector<bool>& exists) {
+			VectorMap<String, String> source = FormSources(forms);
+			for(const String& action : actions) {
+				HandlerTarget t;
+				exists.Add(LocateHandler(source, form, action, t) && t.insert.IsEmpty());
+			}
+		};
+		FormsGotoHandler = [=](const String& forms, const String& form, const String& action) {
+			Ide *ide = TheIde();
+			if(!ide)
+				return;
+			VectorMap<String, String> source = FormSources(forms);
 			HandlerTarget t;
 			if(!LocateHandler(source, form, action, t)) {
 				Exclamation("No class derived from [* With" + DeQtf(form) + "] was found in the folder "
@@ -429,9 +441,6 @@ void AppMain___()
 				            + form + "<TopWindow> {};");
 				return;
 			}
-			if(!t.insert.IsEmpty() &&
-			   !PromptYesNo("Add [* " + DeQtf(action) + "()] to class [* " + DeQtf(t.classname) + "]?"))
-				return;
 			ide->EditFile(t.path);
 			if(!t.insert.IsEmpty()) {
 				ide->editor.Insert(ide->editor.GetPos64(t.line, t.column), t.insert.ToWString());

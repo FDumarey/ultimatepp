@@ -7,6 +7,8 @@
 
 Upp::Event<const Upp::String&, const Upp::String&> FormsEditLayout;
 Upp::Event<const Upp::String&, const Upp::String&, const Upp::String&> FormsGotoHandler;
+Upp::Event<const Upp::String&, const Upp::String&, const Upp::Vector<Upp::String>&,
+           Upp::Vector<bool>&> FormsCheckHandlers;
 Upp::Event<Upp::Vector<Upp::String>&> FormsCustomCtrls;
 
 namespace Upp {
@@ -310,13 +312,20 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 	FormFile       file;
 	FormLayouts    layouts;
 	ToolBar        bar;
-	Splitter       split, leftsplit;
+	Splitter       split, leftsplit, rightsplit;
 	Toolbox        toolbox;
+	ParentCtrl     treebox;         // title and structure
+	Label          treetitle;
 	TreeCtrl       tree;
 	FormCanvas     canvas;
 	ParentCtrl     propbox;         // title and properties
 	Label          proptitle;
 	PropertyPanel  props;
+	ParentCtrl     handlerbox;      // title and handlers
+	Label          handlertitle;
+	HandlerPanel   handlers;
+	String         checked;         // form and actions that "exists" belongs to
+	Vector<bool>   exists;          // which handlers are in the sources
 	Vector<String> custom;          // control classes of the project
 
 	int            current = 0;     // form
@@ -465,7 +474,41 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 		FillTree();
 		canvas.Sync();
 		SyncSelection();
+		SyncHandlers();
 		SyncBar();
+	}
+
+	// the actions of the form; the ones whose handler is written show bold
+	void SyncHandlers()
+	{
+		Vector<String> actions;
+		Form *f = CurrentForm();
+		if(f)
+			for(const FormAction& a : f->action)
+				actions.Add(a.name);
+		// the sources cannot change while this designer is open, so look only once
+		String key = f ? f->name + ":" + Join(actions, ",") : String();
+		if(key != checked) {
+			checked = key;
+			exists.Clear();
+			if(f && FormsCheckHandlers && actions.GetCount())
+				FormsCheckHandlers(filename, f->name, actions, exists);
+		}
+		handlers.Set(actions, exists);
+	}
+
+	void TreeMenu(Bar& menu)
+	{
+		int q = tree.IsCursor() ? node.Find(tree.GetCursor()) : -1;
+		String name = q >= 0 ? node[q].b : String();
+		Form *f = CurrentForm();
+		auto Item = [&](const char *text, int delta) {
+			// posted: moving rebuilds the tree that shows this menu
+			menu.Add(f && CanMove(*f, name, delta), text,
+			         [this, name, delta] { PostCallback([this, name, delta] { Move(name, delta); }); });
+		};
+		Item("Move Up", -1);
+		Item("Move Down", 1);
 	}
 
 	void AddNode(int parent, int form, const FormNode& n)
@@ -617,10 +660,6 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 		for(const String& s : custom)
 			if(FindIndex(ctrls, s) < 0)
 				ctrls.Add(s);
-		auto Handlers = [this](const Vector<String>& actions) {
-			for(const String& a : actions)
-				props.Command("Go to " + a, [this, a] { GotoHandler(a); });
-		};
 		if(FormDecor *d = FindDecor(*f, id)) {
 			props.Name(id, [this, id](const String& s) { SetName(id, s); });
 			auto Set = [this, id](Event<FormDecor&> change) {
@@ -653,13 +692,6 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 				props.Command("Edit items...", [this, id] { Items(id); });
 			if(d->kind == FormDecor::POPUP)
 				props.Command("Show popup", [this, id] { ShowPopup(id); });
-			// the order of bars and frames is the order in which they take their space
-			if(f->decor.GetCount() > 1) {
-				props.Command("Move earlier", [this, id] { Move(id, -1); });
-				props.Command("Move later", [this, id] { Move(id, 1); });
-			}
-			if(items)
-				Handlers(UsedActions(d->item));
 		}
 		else
 		if(FormNode *n = FindNode(*f, id)) {
@@ -748,10 +780,6 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 				props.Check("Sizeable", f->sizeable, [Set](bool b) { Set([&](Form& f) { f.sizeable = b; }); });
 				props.Check("Zoomable", f->zoomable, [Set](bool b) { Set([&](Form& f) { f.zoomable = b; }); });
 			}
-			Vector<String> all;
-			for(const FormAction& a : f->action)
-				all.Add(a.name);
-			Handlers(all);
 		}
 	}
 
@@ -787,8 +815,8 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 	void Move(const String& id, int delta)
 	{
 		Apply([&](Form& f) {
-			if(!MoveDecor(f, id, delta))
-				MovePage(f, id, delta);
+			if(!MoveDecor(f, id, delta) && !MovePage(f, id, delta))
+				MovePane(f, id, delta);
 		}, id);
 	}
 
@@ -1302,20 +1330,30 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 	{
 		AddFrame(bar);
 		Add(split.SizePos());
-		leftsplit.Vert(toolbox, tree);
+		SetupTitle(treetitle, "Structure");
+		treebox.Add(treetitle.HSizePos(Zx(4), 0).TopPos(0, TitleCy()));
+		treebox.Add(tree.HSizePos().VSizePos(TitleCy(), 0));
+		leftsplit.Vert(toolbox, treebox);
 		leftsplit.SetPos(4500);
 		split.Horz();
 		SetupTitle(proptitle, "Properties");
 		propbox.Add(proptitle.HSizePos(Zx(4), 0).TopPos(0, TitleCy()));
 		propbox.Add(props.HSizePos().VSizePos(TitleCy(), 0));
-		propbox.AddFrame(LeftSeparatorFrame()); // divides the properties from the form
-		split << leftsplit << canvas << propbox;
+		SetupTitle(handlertitle, "Handlers");
+		handlerbox.Add(handlertitle.HSizePos(Zx(4), 0).TopPos(0, TitleCy()));
+		handlerbox.Add(handlers.HSizePos().VSizePos(TitleCy(), 0));
+		rightsplit.Vert(propbox, handlerbox);
+		rightsplit.SetPos(6500);
+		rightsplit.AddFrame(LeftSeparatorFrame()); // divides the properties from the form
+		split << leftsplit << canvas << rightsplit;
 		// SetPos is limited by the neighbouring bar, hence twice
 		split.SetPos(2000, 0);
 		split.SetPos(7600, 1);
 		split.SetPos(2000, 0);
 		canvas.glass.owner = this;
 		tree.WhenSel = [this] { TreeSelected(); };
+		tree.WhenBar = [this](Bar& menu) { TreeMenu(menu); };
+		handlers.WhenGoto = [this](const String& action) { GotoHandler(action); };
 		toolbox.list.WhenDrag = [this] { DragTool(); };
 		toolbox.list.WhenLeftDouble = [this] { UseTool(); };
 	}

@@ -202,4 +202,33 @@ void PropertyPanel::Command(const char *label, Event<> action)
 	Add(r);
 }
 
+HandlerPanel::HandlerPanel()
+{
+	AddFrame(ThinInsetFrame());
+	AfterCreate();
+}
+
+HandlerPanel::Line::Line()
+{
+	defval = 0;
+	button.SetLabel("...");
+	Add(button.RightPos(Zx(2), Zx(24)).VSizePos(1, 2));
+}
+
+void HandlerPanel::Set(const Vector<String>& action, const Vector<bool>& exists)
+{
+	Clear();
+	line.Clear();
+	for(int i = 0; i < action.GetCount(); i++) {
+		Line& l = line.Create<Line>();
+		String a = action[i];
+		l.name = a;
+		l.exists = i < exists.GetCount() && exists[i];
+		l.button.Tip(l.exists ? "Go to the code" : "Create the code and go to it");
+		// posted: going to the code can rebuild this list
+		l.button << [this, a] { PostCallback([this, a] { WhenGoto(a); }); };
+		Add(l);
+	}
+}
+
 }

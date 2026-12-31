@@ -221,6 +221,46 @@ bool MovePage(Form& f, const String& name, int delta)
 	return true;
 }
 
+bool MovePane(Form& f, const String& name, int delta)
+{
+	Place p = Locate(f, name);
+	if(!p.parent || p.parent->kind != FormNode::SPLITTER)
+		return false;
+	int to = p.index + delta;
+	int count = p.parent->child.GetCount();
+	if(to < 0 || to >= count || to == p.index)
+		return false;
+	Vector<int>& pos = p.parent->pos;
+	if(pos.GetCount() == count - 1) { // every pane keeps its size
+		Vector<int> size;
+		for(int i = 0; i < count; i++)
+			size.Add((i < pos.GetCount() ? pos[i] : 10000) - (i ? pos[i - 1] : 0));
+		Swap(size[p.index], size[to]);
+		int at = 0;
+		for(int i = 0; i < pos.GetCount(); i++)
+			pos[i] = at += size[i];
+	}
+	p.parent->child.Swap(p.index, to);
+	return true;
+}
+
+bool CanMove(Form& f, const String& name, int delta)
+{
+	int count = f.decor.GetCount();
+	int at = -1;
+	for(int i = 0; i < count; i++)
+		if(f.decor[i].name == name)
+			at = i;
+	if(at < 0) {
+		Place p = Locate(f, name);
+		if(!p.parent || p.parent->kind != FormNode::TABS && p.parent->kind != FormNode::SPLITTER)
+			return false;
+		at = p.index;
+		count = p.parent->child.GetCount();
+	}
+	return at + delta >= 0 && at + delta < count;
+}
+
 bool MoveDecor(Form& f, const String& name, int delta)
 {
 	for(int i = 0; i < f.decor.GetCount(); i++)
