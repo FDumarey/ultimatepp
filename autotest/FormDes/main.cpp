@@ -195,6 +195,9 @@ CONSOLE_APP_MAIN
 	TestEdit();
 	TestHandlers();
 	TestMove();
+	ASSERT(FormName("/a/test.forms") == "TestForm" && FormName("main_window.forms") == "MainWindowForm");
+	ASSERT(FormName("LoginForm.forms") == "LoginForm" && FormName("2nd.forms") == "Form2ndForm");
+	ASSERT(FormName("_.forms") == "MainForm");
 
 	LOG("============ OK");
 }

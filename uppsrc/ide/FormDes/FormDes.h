@@ -76,6 +76,8 @@ String GenerateFormsHeader(const FormFile& f, const String& source_name);
 
 // Rewrites "path".h if it differs from what the .forms file describes.
 // Returns true if it differed. With check_only nothing is written.
+// Name for a window of a .forms file, so that each file has its own classes
+String FormName(const String& path);
 bool   UpdateFormsHeader(const String& path, bool check_only = false);
 
 // Editing, used by the designer

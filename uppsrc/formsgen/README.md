@@ -18,7 +18,8 @@ See `examples/FormsDemo`; tests are in `autotest/FormDes`.
 
 Opening a `.forms` file shows the toolbox, the structure tree, the window and
 the properties of the selected element. An empty `.forms` file starts with one
-window.
+window, named after the file (`main_window.forms` gives `MainWindowForm` and the
+class `WithMainWindowForm`), so several `.forms` files can live in one project.
 
 - Drag from the toolbox onto the form: near an edge of an element splits it, in
   the middle adds a tab. Frames go to the nearest side of the window.

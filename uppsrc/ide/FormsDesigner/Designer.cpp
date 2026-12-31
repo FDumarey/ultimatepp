@@ -1209,7 +1209,9 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 	{
 		String name;
 		for(int i = 1;; i++) {
-			name = "Form" + AsString(i);
+			name = FormName(filename);
+			if(i > 1)
+				name << i;
 			bool used = false;
 			for(const Form& f : file.form)
 				used |= f.name == name;
@@ -1309,7 +1311,9 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 		try {
 			if(TrimBoth(text).IsEmpty()) { // a new file starts with one window
 				saved.Clear();
-				ParseForms(file, "forms 1;\nform MainForm : TopWindow {\n title \"MainForm\";\n size 600, 400;\n sizeable;\n}\n", filename);
+				String name = FormName(filename);
+				ParseForms(file, "forms 1;\nform " + name + " : TopWindow {\n title \"" + name
+				                 + "\";\n size 600, 400;\n sizeable;\n}\n", filename);
 			}
 			else {
 				ParseForms(file, text, filename);
