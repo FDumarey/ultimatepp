@@ -43,7 +43,7 @@ private:
 	VectorMap<String, String>        parent; // element -> containing splitter or tabs
 	VectorMap<String, Tuple<TabCtrl *, int>> tabbed; // pages of the tabs
 
-	template <class T> T& Make()                     { return static_cast<T&>(owned.Add(new T)); }
+	template <class T> T& Make()                     { return owned.Create<T>(); }
 
 	Ctrl& MakeCtrl(const String& type, const String& name);
 	Ctrl& MakeLayout(LayoutData& l, int depth);

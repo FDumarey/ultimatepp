@@ -85,7 +85,7 @@ FormNode  *FindNode(Form& f, const String& name);
 FormNode  *FindParent(Form& f, const String& name);
 FormDecor *FindDecor(Form& f, const String& name);
 String     UniqueName(const Form& f, const String& prefix, const FormNode *also = NULL);
-void       InsertNode(Form& f, const String& target, int where, FormNode *n);
+void       InsertNode(Form& f, const String& target, int where, One<FormNode>&& node);
 bool       MoveNode(Form& f, const String& name, const String& target, int where);
 // Moves a tab page or a bar or frame among its neighbours
 bool       MovePage(Form& f, const String& name, int delta);

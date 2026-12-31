@@ -35,9 +35,10 @@ static void Valid(FormFile& f)
 	}
 }
 
-static FormNode *Ctl(const String& name)
+static One<FormNode> Ctl(const String& name)
 {
-	FormNode *n = new FormNode;
+	One<FormNode> n;
+	n.Create();
 	n->name = name;
 	n->type = "LineEdit";
 	return n;

@@ -800,10 +800,11 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 			return;
 		String name = UniqueName(*form, "panel");
 		Apply([&](Form& f) {
-			FormNode *n = new FormNode;
+			One<FormNode> n;
+			n.Create();
 			n->name = name;
 			n->type = "ParentCtrl";
-			InsertNode(f, id, AT_CENTER, n);
+			InsertNode(f, id, AT_CENTER, pick(n));
 		}, name);
 	}
 
@@ -961,32 +962,33 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 		String name = UniqueName(*form, Base(tool));
 		Apply([&](Form& f) {
 			if(IsBarTool(tool) || IsFrameTool(tool)) {
-				FormDecor *d = new FormDecor;
-				d->name = name;
-				d->kind = tool == "Menubar" ? FormDecor::MENUBAR
-				        : tool == "Toolbar" ? FormDecor::TOOLBAR
-				        : tool == "Statusbar" ? FormDecor::STATUSBAR
-				        : tool == "Popup menu" ? FormDecor::POPUP
-				        : tool == "Frame" ? FormDecor::FRAME : FormDecor::SPLITFRAME;
+				int kind = tool == "Menubar" ? FormDecor::MENUBAR
+				         : tool == "Toolbar" ? FormDecor::TOOLBAR
+				         : tool == "Statusbar" ? FormDecor::STATUSBAR
+				         : tool == "Popup menu" ? FormDecor::POPUP
+				         : tool == "Frame" ? FormDecor::FRAME : FormDecor::SPLITFRAME;
+				// the menubar is outermost, the toolbar comes right after it
+				int at = kind == FormDecor::MENUBAR ? 0
+				         : kind == FormDecor::TOOLBAR
+				           ? int(f.decor.GetCount() && f.decor[0].kind == FormDecor::MENUBAR)
+				         : f.decor.GetCount();
+				FormDecor& d = f.decor.Insert(at);
+				d.name = name;
+				d.kind = kind;
 				if(IsFrameTool(tool)) {
-					d->side = side;
-					d->type = "ParentCtrl";
-					d->size = 150;
+					d.side = side;
+					d.type = "ParentCtrl";
+					d.size = 150;
 				}
-				if(d->kind == FormDecor::MENUBAR) {
-					FormItem& m = d->item.Add();
+				if(kind == FormDecor::MENUBAR) {
+					FormItem& m = d.item.Add();
 					m.kind = FormItem::SUB;
 					m.text = "&File";
-					f.decor.Insert(0, d); // the menubar is outermost
 				}
-				else
-				if(d->kind == FormDecor::TOOLBAR)
-					f.decor.Insert(f.decor.GetCount() && f.decor[0].kind == FormDecor::MENUBAR, d);
-				else
-					f.decor.Add(d);
 				return;
 			}
-			FormNode *n = new FormNode;
+			One<FormNode> n;
+			n.Create();
 			n->name = name;
 			n->type = tool == "Panel" || tool == "Tabs" ? String("ParentCtrl") : tool;
 			if(tool == "Layout") {
@@ -995,15 +997,16 @@ struct FormsDesigner : IdeDesigner, ParentCtrl, CanvasOwner {
 				UseLayoutFile(lay);
 			}
 			if(tool == "Tabs" && !f.content) {
-				FormNode *t = new FormNode;
-				t->kind = FormNode::TABS;
-				t->name = UniqueName(f, "tabs", n);
+				One<FormNode> tabs;
+				tabs.Create();
+				tabs->kind = FormNode::TABS;
+				tabs->name = UniqueName(f, "tabs", ~n);
 				n->tab = n->name;
-				t->child.Add(n);
-				f.content.Attach(t);
+				tabs->child.Add(pick(n));
+				f.content = pick(tabs);
 				return;
 			}
-			InsertNode(f, target, tool == "Tabs" ? AT_CENTER : where, n);
+			InsertNode(f, target, tool == "Tabs" ? AT_CENTER : where, pick(n));
 		}, name);
 	}
 
@@ -1332,10 +1335,11 @@ struct FormsDesignerModule : IdeModule {
 	{
 		if(!IsFormsFile(path))
 			return NULL;
-		FormsDesigner *d = new FormsDesigner;
+		One<FormsDesigner> d;
+		d.Create();
 		d->filename = path;
 		d->Load();
-		return d;
+		return d.Detach(); // TheIDE takes ownership
 	}
 };
 

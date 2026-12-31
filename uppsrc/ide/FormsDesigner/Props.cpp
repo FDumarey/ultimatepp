@@ -147,11 +147,10 @@ void PropertyPanel::TypeEdit(const String& type, const Vector<String>& suggested
 template <class T>
 T& PropertyPanel::Row(const char *label, const Value& defval)
 {
-	T *r = new T;
-	row.Add(r);
-	r->name = label;
-	r->defval = defval;
-	return *r;
+	T& r = row.Create<T>();
+	r.name = label;
+	r.defval = defval;
+	return r;
 }
 
 void PropertyPanel::Text(const char *label, const String& value, const String& defval,

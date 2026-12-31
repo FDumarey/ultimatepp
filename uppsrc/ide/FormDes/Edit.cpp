@@ -43,43 +43,45 @@ void Spread(FormNode& n)
 			n.pos.Add(10000 * i / n.child.GetCount());
 }
 
-// Puts "wrapper" where p.node is now and returns the detached p.node
-FormNode *Replace(Form& f, const Place& p, FormNode *wrapper)
+// Puts "wrapper" where p.node is now and returns the node that was there
+One<FormNode> Replace(Form& f, const Place& p, One<FormNode>&& wrapper)
 {
 	wrapper->tab = p.node->tab;
-	FormNode *old;
+	One<FormNode> old;
 	if(p.parent) {
 		old = p.parent->child.Detach(p.index);
-		p.parent->child.Insert(p.index, wrapper);
+		p.parent->child.Insert(p.index, wrapper.Detach());
 	}
 	else {
-		old = f.content.Detach();
-		f.content.Attach(wrapper);
+		old = pick(f.content);
+		f.content = pick(wrapper);
 	}
 	return old;
 }
 
 // Takes "name" out of the tree; a splitter left with one pane and tabs left
 // with none disappear
-FormNode *Take(Form& f, const String& name)
+One<FormNode> Take(Form& f, const String& name)
 {
 	Place p = Locate(f, name);
 	if(!p.node)
-		return NULL;
+		return One<FormNode>();
 	if(!p.parent)
-		return f.content.Detach();
-	FormNode *r = p.parent->child.Detach(p.index);
+		return pick(f.content);
+	One<FormNode> r = p.parent->child.Detach(p.index);
 	FormNode& up = *p.parent;
 	if(up.kind == FormNode::SPLITTER && up.child.GetCount() == 1) {
 		Place q = Locate(f, up.name);
-		FormNode *last = up.child.Detach(0);
-		last->tab = up.tab;
-		delete Replace(f, q, last);
-		last->tab = q.parent && q.parent->kind == FormNode::TABS ? last->tab : String();
+		One<FormNode> last = up.child.Detach(0);
+		FormNode& kept = *last;
+		kept.tab = up.tab;
+		Replace(f, q, pick(last)); // the splitter is destroyed here
+		if(!(q.parent && q.parent->kind == FormNode::TABS))
+			kept.tab.Clear();
 	}
 	else
 	if(up.kind == FormNode::TABS && up.child.IsEmpty())
-		delete Take(f, up.name);
+		Take(f, up.name); // the empty tabs are destroyed
 	else
 		Spread(up);
 	return r;
@@ -130,12 +132,12 @@ String UniqueName(const Form& f, const String& prefix, const FormNode *also)
 	}
 }
 
-// Takes ownership of "n". An empty or unknown target means the whole content.
-void InsertNode(Form& f, const String& target, int where, FormNode *n)
+// An empty or unknown target means the whole content
+void InsertNode(Form& f, const String& target, int where, One<FormNode>&& n)
 {
 	if(!f.content) {
 		n->tab.Clear();
-		f.content.Attach(n);
+		f.content = pick(n);
 		return;
 	}
 	Place p = Locate(f, target);
@@ -148,16 +150,17 @@ void InsertNode(Form& f, const String& target, int where, FormNode *n)
 		               : p.parent && p.parent->kind == FormNode::TABS ? p.parent : NULL;
 		n->tab = n->name;
 		if(tabs) {
-			tabs->child.Add(n);
+			tabs->child.Add(pick(n));
 			return;
 		}
-		FormNode *w = new FormNode;
-		w->kind = FormNode::TABS;
-		w->name = UniqueName(f, "tabs", n);
-		FormNode *old = Replace(f, p, w);
+		One<FormNode> wrapper;
+		FormNode& w = wrapper.Create();
+		w.kind = FormNode::TABS;
+		w.name = UniqueName(f, "tabs", ~n);
+		One<FormNode> old = Replace(f, p, pick(wrapper));
 		old->tab = old->name;
-		w->child.Add(old);
-		w->child.Add(n);
+		w.child.Add(pick(old));
+		w.child.Add(pick(n));
 		return;
 	}
 
@@ -165,24 +168,25 @@ void InsertNode(Form& f, const String& target, int where, FormNode *n)
 	bool before = where == AT_TOP || where == AT_LEFT;
 	n->tab.Clear();
 	if(t.kind == FormNode::SPLITTER && t.vert == vert) {
-		t.child.Insert(before ? 0 : t.child.GetCount(), n);
+		t.child.Insert(before ? 0 : t.child.GetCount(), n.Detach());
 		Spread(t);
 		return;
 	}
 	if(p.parent && p.parent->kind == FormNode::SPLITTER && p.parent->vert == vert) {
-		p.parent->child.Insert(before ? p.index : p.index + 1, n);
+		p.parent->child.Insert(before ? p.index : p.index + 1, n.Detach());
 		Spread(*p.parent);
 		return;
 	}
-	FormNode *w = new FormNode;
-	w->kind = FormNode::SPLITTER;
-	w->vert = vert;
-	w->name = UniqueName(f, "split", n);
-	FormNode *old = Replace(f, p, w);
+	One<FormNode> wrapper;
+	FormNode& w = wrapper.Create();
+	w.kind = FormNode::SPLITTER;
+	w.vert = vert;
+	w.name = UniqueName(f, "split", ~n);
+	One<FormNode> old = Replace(f, p, pick(wrapper));
 	old->tab.Clear();
-	w->child.Add(before ? n : old);
-	w->child.Add(before ? old : n);
-	Spread(*w);
+	w.child.Add(pick(before ? n : old));
+	w.child.Add(pick(before ? old : n));
+	Spread(w);
 }
 
 bool MoveNode(Form& f, const String& name, const String& target, int where)
@@ -198,10 +202,10 @@ bool MoveNode(Form& f, const String& name, const String& target, int where)
 	String sibling;
 	if(p.parent->child.GetCount() == 2)
 		sibling = p.parent->child[1 - p.index].name;
-	FormNode *n = Take(f, name);
+	One<FormNode> n = Take(f, name);
 	if(!FindNode(f, to))
 		to = sibling;
-	InsertNode(f, to, where, n);
+	InsertNode(f, to, where, pick(n));
 	return true;
 }
 
@@ -237,9 +241,7 @@ bool RemoveElement(Form& f, const String& name)
 			f.decor.Remove(i);
 			return true;
 		}
-	FormNode *n = Take(f, name);
-	delete n;
-	return n;
+	return (bool)Take(f, name); // what is taken out is destroyed
 }
 
 // Renames an element or an action; menu items follow the action
