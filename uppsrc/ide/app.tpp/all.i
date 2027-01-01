@@ -70,6 +70,10 @@ TOPIC("Flags_en-us")
 #include "Flags_en-us.tppi"
 END_TOPIC
 
+TOPIC("FormsDesigner_en-us")
+#include "FormsDesigner_en-us.tppi"
+END_TOPIC
+
 TOPIC("GPL_en-us")
 #include "GPL_en-us.tppi"
 END_TOPIC

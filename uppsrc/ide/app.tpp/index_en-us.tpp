@@ -42,6 +42,7 @@ line arguments]&]
 [s0;l224; [^topic`:`/`/ide`/app`/macros`$en`-us^ Macros]&]
 [s0;l224; [^topic`:`/`/ide`/app`/MacroManager`_en`-us^ Macro Manager]&]
 [s0;l224; [^topic`:`/`/ide`/app`/LayoutDes`_en`-us^ Layout Designer]&]
+[s0;l224; [^topic`:`/`/ide`/app`/FormsDesigner`_en`-us^ Forms Designer]&]
 [s0;l224; [^topic`:`/`/ide`/app`/IconDes`$en`-us^ Icon Designer]&]
 [s0;l224; [^topic`:`/`/ide`/app`/special`$en`-us^ Special features]&]
 [s0;l224; [^topic`:`/`/ide`/app`/AdvancedReplace`$en`-us^ Advanced 

@@ -35,8 +35,8 @@ and turned into C++.
 - **U++ ownership rules.** The new code has no `new` or `delete`; it uses
   `One`, `Array` and `pick`. Raw pointers are non-owning references. The one
   hand-over of ownership is `One<>::Detach()`, where TheIDE takes the designer.
-- **Small footprint in TheIDE.** Five existing files change, by 84 added lines
-  and no removed lines.
+- **Small footprint in TheIDE.** Five existing source files change, by 84 added
+  lines and no removed lines. Apart from that, the help gets one new topic.
 
 ## 2. Architecture
 
@@ -361,6 +361,12 @@ as `Ctrl+S` in the form does not take the key away from TheIDE.
 | `uppsrc/formsgen/main.cpp` | `formsgen [--check] file.forms`. With `--check`, exit code 1 means the header is out of date |
 | `uppsrc/formsgen/README.md` | Short user guide |
 
+### Documentation
+
+| File | Contents |
+|---|---|
+| `uppsrc/ide/app.tpp/FormsDesigner_en-us.tpp`, `.tppi` | Tutorial and reference, shown in the help of TheIDE as "Forms Designer" |
+
 ### Example and tests
 
 | File | Contents |
@@ -374,7 +380,7 @@ as `Ctrl+S` in the form does not take the key away from TheIDE.
 
 ## 9. Changes to existing TheIDE files
 
-All changes are additions.
+All changes to source files are additions.
 
 | File | Change |
 |---|---|
@@ -383,6 +389,8 @@ All changes are additions.
 | `uppsrc/ide/main.cpp` | In `AppMain___`: calls `RegisterFormsDesigner()` and fills in the four events |
 | `uppsrc/ide/idefile.cpp` | In `Ide::SaveFile0`: regenerates the header after saving a `.forms` file as text |
 | `uppsrc/ide/NewPackageFile.cpp` | Adds the "Forms file" type |
+| `uppsrc/ide/app.tpp/all.i` | Includes the help topic |
+| `uppsrc/ide/app.tpp/index_en-us.tpp`, `.tppi` | Link to the help topic (the `.tppi` is regenerated) |
 
 No file of `Core`, `CtrlCore`, `CtrlLib` or the layout designer is changed.
 
@@ -420,5 +428,5 @@ automated tests.
   `menu_Bar` or `Add_X`; the compiler reports such a clash.
 - Form names must be unique across a program. The default names take care of
   this for files with different names.
-- Possible next steps: user documentation in Topic++, a Windows test, and
-  feedback from the community on the format and the generated code.
+- Possible next steps: a Windows test, and feedback from the community on the
+  format and the generated code.
